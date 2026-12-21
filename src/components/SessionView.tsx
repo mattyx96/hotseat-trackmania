@@ -1,22 +1,28 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { Grid, IconButton, Input, Panel, PanelActionGroup, Text } from 'nebula-ds-react-library';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Grid, IconButton, Panel, PanelActionGroup, Text } from 'nebula-ds-react-library';
 import {
+  ArrowPathIcon,
   CloudArrowUpIcon,
   FlagIcon,
+  PencilSquareIcon,
   PlusIcon,
   StopCircleIcon,
   TrashIcon,
   TrophyIcon,
 } from '@heroicons/react/24/solid';
 import { useNow } from '../hooks/useNow';
+import { computeTrackOverview } from '../lib/scoring';
 import { formatClock, formatTime } from '../lib/time';
-import { activePlayer, liveRemaining, recordHolderId } from '../lib/track';
+import { activePlayer, bestResult, liveRemaining, recordHolderId } from '../lib/track';
 import { useApp } from '../state/appContext';
 import { Card } from './Card';
+import { EditRecordDialog } from './EditRecordDialog';
+import { EditSessionDialog } from './EditSessionDialog';
 import { RecordTimeDialog } from './RecordTimeDialog';
 import { ShareSessionDialog } from './ShareSessionDialog';
 import { Timer } from './Timer';
-import type { Player, Track } from '../types';
+import { TrackInput } from './TrackInput';
+import type { Player, TimeResult, Track } from '../types';
 
 function formatDate(date: string): string {
   return new Date(`${date}T00:00:00`).toLocaleDateString(undefined, {
@@ -58,7 +64,7 @@ interface TrackRowProps {
 }
 
 function TrackRow({ track, active, resolveName, onSelect }: TrackRowProps) {
-  const best = track.results.length > 0 ? track.results[track.results.length - 1] : null;
+  const best = bestResult(track);
 
   return (
     <Panel flat surface="subtle" interactive aria-pressed={active} onClick={onSelect}>
@@ -82,6 +88,7 @@ function TrackRow({ track, active, resolveName, onSelect }: TrackRowProps) {
 
 export function SessionView() {
   const {
+    data,
     activeSession,
     activeTrack,
     sessionPlayers,
@@ -95,11 +102,19 @@ export function SessionView() {
     passTurn,
     switchPlayer,
     endTrack,
+    reopenTrack,
     deleteResult,
     endSession,
   } = useApp();
   const [trackName, setTrackName] = useState('');
   const [shareOpen, setShareOpen] = useState(false);
+  const [editSessionOpen, setEditSessionOpen] = useState(false);
+  const [editingResult, setEditingResult] = useState<TimeResult | null>(null);
+
+  const trackOverview = useMemo(
+    () => computeTrackOverview(data.sessions, data.players),
+    [data.sessions, data.players],
+  );
 
   const running = Boolean(activeTrack && !activeTrack.completedAt && activeTrack.timerStartedAt);
   const now = useNow(running);
@@ -127,7 +142,8 @@ export function SessionView() {
   const active = activeTrack ? activePlayer(activeTrack) : undefined;
   const remaining = activeTrack ? liveRemaining(activeTrack, now) : 0;
   const results = activeTrack ? [...activeTrack.results] : [];
-  const recordResult = results.length > 0 ? results[results.length - 1] : null;
+  const recordResult = activeTrack ? bestResult(activeTrack) : null;
+  const sortedResults = [...results].sort((a, b) => a.timeMs - b.timeMs);
 
   // Who gets the joypad after the current player (for the "Next up" marker).
   const nextUpId = (() => {
@@ -159,6 +175,13 @@ export function SessionView() {
                   icon: <CloudArrowUpIcon aria-hidden="true" />,
                   variant: activeSession.shareCode ? 'standard' : 'outlined',
                   onClick: () => setShareOpen(true),
+                },
+                {
+                  id: 'edit-session',
+                  label: 'Edit session',
+                  icon: <PencilSquareIcon aria-hidden="true" />,
+                  variant: 'standard',
+                  onClick: () => setEditSessionOpen(true),
                 },
                 {
                   id: 'end-session',
@@ -195,6 +218,13 @@ export function SessionView() {
                 items={
                   completed
                     ? [
+                        {
+                          id: 'reopen-track',
+                          label: 'Reopen track',
+                          icon: <ArrowPathIcon aria-hidden="true" />,
+                          variant: 'standard',
+                          onClick: () => reopenTrack(activeTrack.id),
+                        },
                         {
                           id: 'new-track',
                           label: 'New track',
@@ -258,7 +288,8 @@ export function SessionView() {
 
             <Panel surface="subtle" title="Players">
               <Text component="p" variant="body4" className="hs-muted">
-                Out of time = out. Tap a player to hand them the joypad. Last player holding the record wins.
+                Out of time = out. Tap any player to hand them the joypad — even an out player, then add
+                time to bring them back. Last player holding the record wins.
               </Text>
 
               <Grid columns="auto-fill" minColumn="S" gap={4}>
@@ -266,12 +297,13 @@ export function SessionView() {
                   const isActive = activeTrack.activePlayerId === player.playerId;
                   const isHolder = holderId === player.playerId;
                   const isNext = !completed && !isActive && player.playerId === nextUpId;
-                  const out = player.remainingMs <= 0;
-                  const selectable = !out && !completed && !isActive;
+                  const exhausted = player.remainingMs <= 0;
+                  const out = exhausted && !isActive;
+                  const selectable = !completed && !isActive;
                   const playerRemaining = isActive && running ? remaining : player.remainingMs;
                   const ratio = activeTrack.durationMs > 0 ? playerRemaining / activeTrack.durationMs : 0;
                   const percent = Math.max(0, Math.min(100, ratio * 100));
-                  const low = !out && playerRemaining <= Math.min(60_000, activeTrack.durationMs * 0.15);
+                  const low = !out && playerRemaining > 0 && playerRemaining <= Math.min(60_000, activeTrack.durationMs * 0.15);
                   const state = playerState({ completed, isHolder, out, isActive, running, isNext });
 
                   return (
@@ -284,7 +316,7 @@ export function SessionView() {
                         selectable ? () => switchPlayer(activeTrack.id, player.playerId) : undefined
                       }
                       aria-label={
-                        selectable ? `Hand the joypad to ${resolveName(player.playerId)}` : undefined
+                        selectable ? `Select ${resolveName(player.playerId)} for the joypad` : undefined
                       }
                       className={`hs-player${isActive ? ' hs-player--active' : ''}${
                         out ? ' hs-player--out' : ''
@@ -336,18 +368,19 @@ export function SessionView() {
 
             <Panel surface="subtle" title="Record history">
               <Text component="p" variant="body4" className="hs-muted">
-                Every time someone beat the best — the lowest time is the current record.
+                Every time someone beat the best — the lowest time is the current record. Edit any record
+                to fix the player or time.
               </Text>
 
-              {results.length === 0 ? (
+              {sortedResults.length === 0 ? (
                 <Text component="p" variant="body3" className="hs-empty">
                   No records yet. The first time set takes the record and passes the joypad on.
                 </Text>
               ) : (
                 <ol className="hs-results">
-                  {[...results].reverse().map((result, reverseIndex) => {
-                    const position = reverseIndex + 1;
-                    const isRecord = reverseIndex === 0;
+                  {sortedResults.map((result, index) => {
+                    const position = index + 1;
+                    const isRecord = index === 0;
                     return (
                       <li key={result.id} className={isRecord ? 'hs-result hs-result--record' : 'hs-result'}>
                         <Text
@@ -361,25 +394,31 @@ export function SessionView() {
                           <Text component="span" variant="body2">
                             {resolveName(result.playerId)}
                           </Text>
-                          <Text
-                            component="span"
-                            variant="caption"
-                            className="hs-result__tag"
-                          >
+                          <Text component="span" variant="caption" className="hs-result__tag">
                             {isRecord ? 'Current record' : 'Former record'}
                           </Text>
                         </div>
                         <Text component="span" variant="body2" className="hs-mono hs-result__time">
                           {formatTime(result.timeMs)}
                         </Text>
-                        <IconButton
-                          icon={<TrashIcon aria-hidden="true" />}
-                          size="S"
-                          variant="text"
-                          rounded="R"
-                          aria-label="Delete this record"
-                          onClick={() => deleteResult(activeTrack.id, result.id)}
-                        />
+                        <div className="hs-result__actions">
+                          <IconButton
+                            icon={<PencilSquareIcon aria-hidden="true" />}
+                            size="S"
+                            variant="text"
+                            rounded="Default"
+                            aria-label="Edit this record"
+                            onClick={() => setEditingResult(result)}
+                          />
+                          <IconButton
+                            icon={<TrashIcon aria-hidden="true" />}
+                            size="S"
+                            variant="text"
+                            rounded="R"
+                            aria-label="Delete this record"
+                            onClick={() => deleteResult(activeTrack.id, result.id)}
+                          />
+                        </div>
                       </li>
                     );
                   })}
@@ -407,14 +446,12 @@ export function SessionView() {
               />
             }
           >
-            <Input
+            <TrackInput
               label="Track name"
               placeholder="A07 — Dirt"
               value={trackName}
-              onChange={(event) => setTrackName(event.target.value)}
-              clearable
-              onClear={() => setTrackName('')}
-              fullWidth
+              onChange={setTrackName}
+              tracks={trackOverview}
             />
           </Card>
         )}
@@ -443,14 +480,12 @@ export function SessionView() {
           }
         >
           <div className="hs-fields">
-            <Input
+            <TrackInput
               label="Next track"
               placeholder="Track name"
               value={trackName}
-              onChange={(event) => setTrackName(event.target.value)}
-              clearable
-              onClear={() => setTrackName('')}
-              fullWidth
+              onChange={setTrackName}
+              tracks={trackOverview}
             />
 
             {activeSession.tracks.length === 0 ? (
@@ -475,6 +510,26 @@ export function SessionView() {
       </div>
 
       <ShareSessionDialog session={activeSession} open={shareOpen} onOpenChange={setShareOpen} />
+      {editSessionOpen ? (
+        <EditSessionDialog
+          session={activeSession}
+          open
+          onOpenChange={(open) => {
+            if (!open) setEditSessionOpen(false);
+          }}
+        />
+      ) : null}
+      {activeTrack && editingResult ? (
+        <EditRecordDialog
+          trackId={activeTrack.id}
+          result={editingResult}
+          players={sessionPlayers}
+          open
+          onOpenChange={(open) => {
+            if (!open) setEditingResult(null);
+          }}
+        />
+      ) : null}
     </>
   );
 }

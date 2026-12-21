@@ -34,6 +34,10 @@ export function maskTimeInput(raw: string): string {
   return out;
 }
 
+export function isCompleteTime(value: string): boolean {
+  return /^\d{1,2}:\d{2}\.\d{3}$/.test(value);
+}
+
 /** Formats a signed difference, e.g. `-1.356` / `+0.400`. */
 export function formatDelta(ms: number): string {
   const rounded = Math.round(ms);

@@ -28,22 +28,26 @@ The joypad passes around the room, so every player races in turn with their own 
 
 1. **Play → Setup** — name the session, set the **turn time** (default 10 minutes), add the players
    (known players are one tap away and keep their identity across sessions), then **Start session**.
-2. **Track** — name a track; it starts with the first player's countdown **stopped**, ready for **Start**.
+2. **Track** — name a track (existing record tracks are suggested with their current leaderboard
+   best) or pick one from the list; it starts with the first player's countdown **stopped**, ready for
+   **Start**.
 3. **Turns** — press **Start** to run the countdown. A player races until they **beat the record**. Enter
    the time with **Record time** (pre-filled with the current record and auto-formatted as
    `XX:XX.YYY`) and the joypad passes to the next player — the clock stays stopped until they press
    **Start**. You can also pass at any time with **Next player**, or tap a player in the strip to
-   switch to them — no record needed. If a player's countdown hits zero they're **out** and the joypad
-   skips to the next player with time left. Start/Stop, **±1s / ±5s** and **Reset turn** keep the
-   clock honest.
+   switch to them — no record needed, even an out-of-time player (then add time with **+5s** to bring
+   them back). If a player's countdown hits zero they're **out** and the joypad skips to the next
+   player with time left. Start/Stop, **±1s / ±5s** and **Reset turn** keep the clock honest. Records
+   in the history can be edited (time or player) or deleted.
 4. **Winning a track** — the track ends when only the record holder has time left (or everyone is
    out): the **last player to hold the best time wins**. The record history shows every record as it
    was beaten, newest (current holder) first.
 5. **Next track** — hit **New track** (or name one) and the party moves on; everyone gets a fresh
-   countdown.
+   countdown. An ended track can be **reopened** from its header to change records, players, or add
+   time.
 6. **Standings / Tracks / Sessions** — general points across all sessions, all-time track records
-   with the chasers behind them, and the session history. Export/Import JSON and reset all data from
-   **Sessions**.
+   with the chasers behind them, and the session history. Session name/turn time can be edited from
+   the header or session card. Export/Import JSON and reset all data from **Sessions**.
 
 ## Cloud save (optional)
 

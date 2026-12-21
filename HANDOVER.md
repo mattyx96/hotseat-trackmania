@@ -22,8 +22,11 @@ per-track records and history.
   countdown only runs after **Start**.
 - **Record time** logs the active player's run; only faster-than-record runs are stored. A new record
   passes the joypad to the next player.
-- **Next player** or tapping a player card hands over the joypad without a record.
+- **Next player** or tapping a player card hands over the joypad without a record (including out
+  players, who can then be given time with **+5s**).
 - Running out of time marks the player **out**; the joypad skips to the next player with time.
+- Ended tracks can be reopened from the track header; record history entries can be edited/deleted,
+  and sessions can be renamed with their default turn time changed.
 - The track ends when only the record holder has time left (or everyone is out): the **last player to
   hold the best time wins**.
 - Standings: on each track the winner takes `N` points, second `N-1`, … (`N` = players that session).

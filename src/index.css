@@ -37,6 +37,7 @@ body,
 
 .hs-main {
   min-height: var(--nb-0);
+  padding: var(--nb-5) var(--nb-6);
 }
 
 /* ---------- Layout helpers ---------- */
@@ -264,6 +265,46 @@ body,
 }
 
 .hs-result__time {
+  white-space: nowrap;
+}
+
+.hs-result__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--nb-1);
+}
+
+/* ---------- Track input suggestions ---------- */
+
+.hs-trackinput {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nb-3);
+  width: 100%;
+}
+
+.hs-suggestions {
+  width: 100%;
+}
+
+.hs-suggestion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nb-3);
+  width: 100%;
+}
+
+.hs-suggestion__main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nb-1);
+  min-width: var(--nb-0);
+  flex: 1;
+}
+
+.hs-suggestion__time {
+  color: var(--nb-primary-accessible);
   white-space: nowrap;
 }
 
@@ -540,6 +581,12 @@ body,
 .hs-recentrow:last-child {
   padding-bottom: var(--nb-0);
   border-bottom: none;
+}
+
+@media (max-width: 640px) {
+  .hs-main {
+    padding: var(--nb-4);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

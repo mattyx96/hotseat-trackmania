@@ -1,23 +1,22 @@
 import { useState } from 'react';
-import { Button, Dialog, Input, Text, useFlash, useToast } from 'nebula-ds-react-library';
+import { Button, Dialog, Text, useFlash, useToast } from 'nebula-ds-react-library';
 import { TrophyIcon } from '@heroicons/react/24/solid';
 import { bestTime } from '../lib/scoring';
 import {
   formatDelta,
   formatTime,
   formatTimeInput,
-  maskTimeInput,
+  isCompleteTime,
   parseTime,
 } from '../lib/time';
 import { useApp } from '../state/appContext';
 import type { Track } from '../types';
+import { TimeInput } from './TimeInput';
 
 interface RecordTimeDialogProps {
   track: Track;
   playerName: string;
 }
-
-const COMPLETE_TIME = /^\d{1,2}:\d{2}\.\d{3}$/;
 
 export function RecordTimeDialog({ track, playerName }: RecordTimeDialogProps) {
   const { recordTime, pauseTimer } = useApp();
@@ -28,7 +27,7 @@ export function RecordTimeDialog({ track, playerName }: RecordTimeDialogProps) {
   const [touched, setTouched] = useState(false);
 
   const best = bestTime(track);
-  const parsed = COMPLETE_TIME.test(timeText) ? parseTime(timeText) : null;
+  const parsed = isCompleteTime(timeText) ? parseTime(timeText) : null;
   const tooSlow = parsed !== null && best !== null && parsed >= best;
   const isValid = parsed !== null && !tooSlow;
 
@@ -116,31 +115,12 @@ export function RecordTimeDialog({ track, playerName }: RecordTimeDialogProps) {
           </span>
         </div>
 
-        <Input
-          label="Time"
-          placeholder="00:00.000"
+        <TimeInput
           value={timeText}
-          inputMode="numeric"
-          autoComplete="off"
-          onChange={(event) => {
-            setTimeText(maskTimeInput(event.target.value));
+          onChange={(value) => {
+            setTimeText(value);
             setTouched(true);
           }}
-          onPaste={(event) => {
-            const text = event.clipboardData.getData('text');
-            if (!/[.:,]/.test(text)) return;
-            const pasted = parseTime(text);
-            if (pasted === null) return;
-            event.preventDefault();
-            setTimeText(formatTimeInput(pasted));
-            setTouched(true);
-          }}
-          onFocus={(event) => event.currentTarget.select()}
-          onBlur={() => {
-            if (parsed !== null) setTimeText(formatTimeInput(parsed));
-          }}
-          clearable
-          onClear={() => setTimeText('')}
           errors={
             touched && parsed === null
               ? ['Enter a valid time in XX:XX.YYY format, for example 01:23.456']
@@ -154,7 +134,6 @@ export function RecordTimeDialog({ track, playerName }: RecordTimeDialogProps) {
                 : 'Type digits — the colon and dot are added automatically (XX:XX.YYY)'
           }
           isRequired
-          fullWidth
         />
       </form>
     </Dialog>

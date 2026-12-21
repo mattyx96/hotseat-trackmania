@@ -4,6 +4,7 @@ import {
   ArrowDownTrayIcon,
   ArrowUpTrayIcon,
   ArrowUturnLeftIcon,
+  PencilSquareIcon,
   PlayIcon,
   TrashIcon,
 } from '@heroicons/react/24/solid';
@@ -12,6 +13,7 @@ import { downloadData, readDataFile } from '../lib/storage';
 import { formatClock, formatTime } from '../lib/time';
 import { useApp } from '../state/appContext';
 import { Card } from './Card';
+import { EditSessionDialog } from './EditSessionDialog';
 import type { Player, Session } from '../types';
 
 interface SessionCardProps {
@@ -19,10 +21,11 @@ interface SessionCardProps {
   players: Player[];
   active: boolean;
   onOpen: () => void;
+  onEdit: () => void;
   onDelete: () => void;
 }
 
-function SessionCard({ session, players, active, onOpen, onDelete }: SessionCardProps) {
+function SessionCard({ session, players, active, onOpen, onEdit, onDelete }: SessionCardProps) {
   const roster = session.playerIds
     .map((id) => players.find((player) => player.id === id))
     .filter((player): player is Player => Boolean(player));
@@ -50,6 +53,14 @@ function SessionCard({ session, players, active, onOpen, onDelete }: SessionCard
               ),
               variant: 'standard',
               onClick: onOpen,
+            },
+            {
+              id: 'edit',
+              label: `Edit ${session.name}`,
+              icon: <PencilSquareIcon aria-hidden="true" />,
+              iconOnly: true,
+              variant: 'text',
+              onClick: onEdit,
             },
             {
               id: 'delete',
@@ -158,6 +169,7 @@ export function SessionsView({ onOpenSession }: { onOpenSession: (sessionId: str
   const toast = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
   const [resetOpen, setResetOpen] = useState(false);
+  const [editingSession, setEditingSession] = useState<Session | null>(null);
 
   const handleImport = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -248,6 +260,7 @@ export function SessionsView({ onOpenSession }: { onOpenSession: (sessionId: str
               players={data.players}
               active={session.id === data.activeSessionId}
               onOpen={() => onOpenSession(session.id)}
+              onEdit={() => setEditingSession(session)}
               onDelete={() => {
                 deleteSession(session.id);
                 flash('success');
@@ -257,6 +270,16 @@ export function SessionsView({ onOpenSession }: { onOpenSession: (sessionId: str
           ))
         )}
       </div>
+
+      {editingSession ? (
+        <EditSessionDialog
+          session={editingSession}
+          open
+          onOpenChange={(open) => {
+            if (!open) setEditingSession(null);
+          }}
+        />
+      ) : null}
 
       <Dialog
         open={resetOpen}

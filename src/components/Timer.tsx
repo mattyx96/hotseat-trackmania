@@ -35,7 +35,7 @@ export function Timer({
   onPass,
   recordAction,
 }: TimerProps) {
-  const low = remainingMs <= Math.min(60_000, durationMs * 0.15);
+  const low = remainingMs > 0 && remainingMs <= Math.min(60_000, durationMs * 0.15);
   const valueClass = [
     'hs-timer__value',
     running ? 'hs-timer__value--running' : 'hs-timer__value--paused',
@@ -58,7 +58,11 @@ export function Timer({
       </Text>
 
       <Text component="span" variant="body4" className="hs-muted">
-        {running ? `Time left for ${playerName}` : `Press Start when ${playerName} is ready`}
+        {running
+          ? `Time left for ${playerName}`
+          : remainingMs <= 0
+            ? `Add time to ${playerName} to play`
+            : `Press Start when ${playerName} is ready`}
       </Text>
 
       <div className="hs-timer__controls">
@@ -78,6 +82,7 @@ export function Timer({
             rounded="L"
             leftIcon={<PlayIcon aria-hidden="true" />}
             text="Start"
+            disabled={remainingMs <= 0}
             onClick={onStart}
           />
         )}
