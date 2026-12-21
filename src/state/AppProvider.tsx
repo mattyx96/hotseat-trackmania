@@ -216,7 +216,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         durationMs: session.turnDurationMs,
         players: session.playerIds.map((playerId) => ({ playerId, remainingMs: session.turnDurationMs })),
         activePlayerId: session.playerIds[0] ?? null,
-        timerStartedAt: session.playerIds.length > 0 ? new Date(now).toISOString() : null,
+        timerStartedAt: null,
         completedAt: null,
         results: [],
       };
@@ -254,6 +254,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const consumed = consumeActiveTime(track, now);
         const active = consumed.players.find((player) => player.playerId === consumed.activePlayerId);
         return active && active.remainingMs <= 0 ? resolveTurn(consumed, now) : consumed;
+      }),
+    );
+  }, []);
+
+  const pauseTimer = useCallback((trackId: string) => {
+    setData((prev) =>
+      updateTrack(prev, trackId, (track) => {
+        if (track.completedAt || !track.timerStartedAt) return track;
+        return consumeActiveTime(track, Date.now());
       }),
     );
   }, []);
@@ -328,7 +337,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return {
           ...consumeActiveTime(track, now),
           activePlayerId: playerId,
-          timerStartedAt: new Date(now).toISOString(),
+          timerStartedAt: null,
         };
       }),
     );
@@ -431,6 +440,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     selectTrack,
     startTimer,
     stopTimer,
+    pauseTimer,
     adjustTimer,
     resetTimer,
     eliminateActivePlayer,

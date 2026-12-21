@@ -18,7 +18,8 @@ per-track records and history.
 
 - Setup: name the session, set the **turn time** (default 10 min), add players (identity persists
   across sessions), start.
-- A **track** gives every player their own countdown. The active player ("joypad") races.
+- A **track** gives every player their own countdown. The active player ("joypad") races, and the
+  countdown only runs after **Start**.
 - **Record time** logs the active player's run; only faster-than-record runs are stored. A new record
   passes the joypad to the next player.
 - **Next player** or tapping a player card hands over the joypad without a record.

@@ -242,6 +242,7 @@ export function SessionView() {
                 remainingMs={remaining}
                 running={running}
                 playerName={active ? resolveName(active.playerId) : '—'}
+                durationMs={activeTrack.durationMs}
                 onStart={() => startTimer(activeTrack.id)}
                 onStop={() => stopTimer(activeTrack.id)}
                 onAdjust={(deltaMs) => adjustTimer(activeTrack.id, deltaMs)}
@@ -255,7 +256,7 @@ export function SessionView() {
               />
             )}
 
-            <Panel flat surface="subtle" title="Players">
+            <Panel surface="subtle" title="Players">
               <Text component="p" variant="body4" className="hs-muted">
                 Out of time = out. Tap a player to hand them the joypad. Last player holding the record wins.
               </Text>
@@ -333,7 +334,7 @@ export function SessionView() {
               </Grid>
             </Panel>
 
-            <Panel flat surface="subtle" title="Record history">
+            <Panel surface="subtle" title="Record history">
               <Text component="p" variant="body4" className="hs-muted">
                 Every time someone beat the best — the lowest time is the current record.
               </Text>
@@ -389,7 +390,7 @@ export function SessionView() {
         ) : (
           <Card
             title="Start the first track"
-            subtitle="The first player's countdown starts as soon as you add it."
+            subtitle="Press Start when the first player is ready."
             as="form"
             onSubmit={createTrack}
             footerActions={

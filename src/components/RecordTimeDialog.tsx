@@ -2,7 +2,13 @@ import { useState } from 'react';
 import { Button, Dialog, Input, Text, useFlash, useToast } from 'nebula-ds-react-library';
 import { TrophyIcon } from '@heroicons/react/24/solid';
 import { bestTime } from '../lib/scoring';
-import { formatTime, parseTime } from '../lib/time';
+import {
+  formatDelta,
+  formatTime,
+  formatTimeInput,
+  maskTimeInput,
+  parseTime,
+} from '../lib/time';
 import { useApp } from '../state/appContext';
 import type { Track } from '../types';
 
@@ -11,8 +17,10 @@ interface RecordTimeDialogProps {
   playerName: string;
 }
 
+const COMPLETE_TIME = /^\d{1,2}:\d{2}\.\d{3}$/;
+
 export function RecordTimeDialog({ track, playerName }: RecordTimeDialogProps) {
-  const { recordTime } = useApp();
+  const { recordTime, pauseTimer } = useApp();
   const { flash } = useFlash();
   const toast = useToast();
   const [open, setOpen] = useState(false);
@@ -20,17 +28,21 @@ export function RecordTimeDialog({ track, playerName }: RecordTimeDialogProps) {
   const [touched, setTouched] = useState(false);
 
   const best = bestTime(track);
-  const parsed = parseTime(timeText);
+  const parsed = COMPLETE_TIME.test(timeText) ? parseTime(timeText) : null;
   const tooSlow = parsed !== null && best !== null && parsed >= best;
   const isValid = parsed !== null && !tooSlow;
 
   const reset = () => {
-    setTimeText('');
+    setTimeText(best !== null ? formatTimeInput(best) : '');
     setTouched(false);
   };
 
   const handleOpenChange = (next: boolean) => {
-    if (next) reset();
+    if (next) {
+      // Entering the time means the run is over — stop the countdown behind the modal.
+      pauseTimer(track.id);
+      reset();
+    }
     setOpen(next);
   };
 
@@ -42,7 +54,7 @@ export function RecordTimeDialog({ track, playerName }: RecordTimeDialogProps) {
         title: 'Cannot save record',
         description: tooSlow
           ? `Slower than the current record (${formatTime(best)}).`
-          : 'Enter a valid time, for example 1:23.456.',
+          : 'Enter a valid time, for example 01:23.456.',
       });
       return;
     }
@@ -54,6 +66,8 @@ export function RecordTimeDialog({ track, playerName }: RecordTimeDialogProps) {
     });
     setOpen(false);
   };
+
+  const delta = parsed !== null && best !== null ? parsed - best : null;
 
   return (
     <Dialog
@@ -104,16 +118,40 @@ export function RecordTimeDialog({ track, playerName }: RecordTimeDialogProps) {
 
         <Input
           label="Time"
-          placeholder="1:23.456"
+          placeholder="00:00.000"
           value={timeText}
-          onChange={(event) => setTimeText(event.target.value)}
+          inputMode="numeric"
+          autoComplete="off"
+          onChange={(event) => {
+            setTimeText(maskTimeInput(event.target.value));
+            setTouched(true);
+          }}
+          onPaste={(event) => {
+            const text = event.clipboardData.getData('text');
+            if (!/[.:,]/.test(text)) return;
+            const pasted = parseTime(text);
+            if (pasted === null) return;
+            event.preventDefault();
+            setTimeText(formatTimeInput(pasted));
+            setTouched(true);
+          }}
+          onFocus={(event) => event.currentTarget.select()}
+          onBlur={() => {
+            if (parsed !== null) setTimeText(formatTimeInput(parsed));
+          }}
           clearable
           onClear={() => setTimeText('')}
-          errors={touched && parsed === null ? ['Enter a valid time, for example 1:23.456'] : undefined}
+          errors={
+            touched && parsed === null
+              ? ['Enter a valid time in XX:XX.YYY format, for example 01:23.456']
+              : undefined
+          }
           helperText={
             tooSlow && best !== null
               ? `Slower than the current record (${formatTime(best)}).`
-              : 'Formats: 1:23.456, 0:42.100 or 83.456'
+              : delta !== null && delta !== 0
+                ? `${formatDelta(delta)} vs current record`
+                : 'Type digits — the colon and dot are added automatically (XX:XX.YYY)'
           }
           isRequired
           fullWidth

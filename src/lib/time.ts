@@ -9,6 +9,41 @@ export function formatTime(ms: number): string {
   return `${minutes}:${pad(seconds)}.${pad(millis, 3)}`;
 }
 
+/** Formats a lap time for the masked record input as `MM:SS.mmm` (e.g. `01:23.456`). */
+export function formatTimeInput(ms: number): string {
+  const safe = Math.max(0, Math.round(ms));
+  const minutes = Math.floor(safe / 60_000);
+  const seconds = Math.floor((safe % 60_000) / 1000);
+  const millis = safe % 1000;
+  return `${pad(minutes)}:${pad(seconds)}.${pad(millis, 3)}`;
+}
+
+/**
+ * Formats raw record-input digits into `MM:SS.mmm`, inserting the colon and
+ * dot automatically as the user types.
+ */
+export function maskTimeInput(raw: string): string {
+  const digits = raw.replace(/\D/g, '').slice(0, 7);
+  if (!digits) return '';
+  const minutes = digits.slice(0, 2);
+  const seconds = digits.slice(2, 4);
+  const millis = digits.slice(4, 7);
+  let out = minutes;
+  if (seconds) out += `:${seconds}`;
+  if (millis) out += `.${millis}`;
+  return out;
+}
+
+/** Formats a signed difference, e.g. `-1.356` / `+0.400`. */
+export function formatDelta(ms: number): string {
+  const rounded = Math.round(ms);
+  const sign = rounded > 0 ? '+' : rounded < 0 ? '-' : '';
+  const absolute = Math.abs(rounded);
+  const seconds = Math.floor(absolute / 1000);
+  const millis = absolute % 1000;
+  return `${sign}${seconds}.${pad(millis, 3)}`;
+}
+
 /** Formats a countdown/clock as `MM:SS`, or `H:MM:SS` past an hour. */
 export function formatClock(ms: number): string {
   const totalSeconds = Math.max(0, Math.floor(ms / 1000));

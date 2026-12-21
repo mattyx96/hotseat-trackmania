@@ -64,6 +64,6 @@ export function resolveTurn(track: Track, now: number): Track {
   return {
     ...track,
     activePlayerId: target.playerId,
-    timerStartedAt: target.playerId === track.activePlayerId ? track.timerStartedAt : new Date(now).toISOString(),
+    timerStartedAt: null,
   };
 }
