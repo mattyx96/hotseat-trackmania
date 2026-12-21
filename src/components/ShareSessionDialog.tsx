@@ -7,13 +7,14 @@ import type { Session } from '../types';
 
 interface ShareSessionDialogProps {
   session: Session;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }
 
-export function ShareSessionDialog({ session }: ShareSessionDialogProps) {
+export function ShareSessionDialog({ session, open, onOpenChange }: ShareSessionDialogProps) {
   const { players, attachShareCode } = useApp();
   const { flash } = useFlash();
   const toast = useToast();
-  const [open, setOpen] = useState(false);
   const [code, setCode] = useState<string | null>(session.shareCode);
   const [busy, setBusy] = useState(false);
 
@@ -21,7 +22,7 @@ export function ShareSessionDialog({ session }: ShareSessionDialogProps) {
 
   const handleOpenChange = (next: boolean) => {
     if (next) setCode(session.shareCode);
-    setOpen(next);
+    onOpenChange(next);
   };
 
   const share = async () => {
@@ -62,11 +63,6 @@ export function ShareSessionDialog({ session }: ShareSessionDialogProps) {
 
   return (
     <Dialog
-      text={session.shareCode ? 'Cloud' : 'Share'}
-      leftIcon={<CloudArrowUpIcon aria-hidden="true" />}
-      variant={session.shareCode ? 'standard' : 'outlined'}
-      size="S"
-      rounded="Default"
       title="Cloud save"
       description={
         code
@@ -82,7 +78,7 @@ export function ShareSessionDialog({ session }: ShareSessionDialogProps) {
             size="S"
             rounded="Default"
             text="Close"
-            onClick={() => setOpen(false)}
+            onClick={() => onOpenChange(false)}
           />
           {code ? (
             <Button
@@ -108,6 +104,7 @@ export function ShareSessionDialog({ session }: ShareSessionDialogProps) {
               variant="filled"
               size="S"
               rounded="R"
+              leftIcon={<CloudArrowUpIcon aria-hidden="true" />}
               text="Create share link"
               disabled={busy}
               onClick={share}

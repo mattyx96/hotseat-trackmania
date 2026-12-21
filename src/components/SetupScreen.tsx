@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import {
   Button,
   Grid,
@@ -6,6 +6,7 @@ import {
   IconButton,
   Input,
   Panel,
+  PanelActionGroup,
   Text,
   useFlash,
   useToast,
@@ -106,6 +107,16 @@ export function SetupScreen() {
     });
   };
 
+  const handleStart = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    start();
+  };
+
+  const handleLoadSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    void loadSession();
+  };
+
   const loadSession = async () => {
     const code = extractCode(loadValue);
     if (!code || !isShareCode(code)) {
@@ -140,7 +151,26 @@ export function SetupScreen() {
     <div className="hs-stack">
       <Grid columns={{ base: 1, md: 12 }} gap={5}>
         <GridItem colSpan={{ base: 1, md: 7 }}>
-          <Card title="New session" subtitle="Name it, set the turn clock and add who's playing.">
+          <Card
+            title="New session"
+            subtitle="Name it, set the turn clock and add who's playing."
+            as="form"
+            onSubmit={handleStart}
+            footerActions={
+              <PanelActionGroup
+                items={[
+                  {
+                    id: 'start-session',
+                    type: 'submit',
+                    label: 'Start session',
+                    icon: <RocketLaunchIcon aria-hidden="true" />,
+                    variant: 'filled',
+                    disabled: !canStart,
+                  },
+                ]}
+              />
+            }
+          >
             <div className="hs-fields hs-setup-fields">
               <Input
                 label="Session name"
@@ -212,20 +242,6 @@ export function SetupScreen() {
                 </div>
               </div>
 
-              <div className="hs-setup-actions">
-                <div className="hs-divider" />
-
-                <Button
-                  className="hs-btn-full"
-                  variant="filled"
-                  size="L"
-                  rounded="R"
-                  leftIcon={<RocketLaunchIcon aria-hidden="true" />}
-                  text="Start session"
-                  disabled={!canStart}
-                  onClick={start}
-                />
-              </div>
             </div>
           </Card>
         </GridItem>
@@ -315,32 +331,34 @@ export function SetupScreen() {
         </GridItem>
       </Grid>
 
-      <Card title="Load a shared session" subtitle="Paste a share code or link from another player.">
+      <Card
+        title="Load a shared session"
+        subtitle="Paste a share code or link from another player."
+        as="form"
+        onSubmit={handleLoadSubmit}
+        footerActions={
+          <PanelActionGroup
+            items={[
+              {
+                id: 'load-session',
+                type: 'submit',
+                label: 'Load',
+                icon: <ArrowDownTrayIcon aria-hidden="true" />,
+                variant: 'filled',
+                disabled: loading,
+              },
+            ]}
+          />
+        }
+      >
         <Input
           label="Share code or link"
           placeholder="ABC234XY or https://…/?session=ABC234XY"
           value={loadValue}
           onChange={(event) => setLoadValue(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') {
-              event.preventDefault();
-              void loadSession();
-            }
-          }}
           clearable
           onClear={() => setLoadValue('')}
           fullWidth
-          action={
-            <Button
-              variant="filled"
-              size="M"
-              rounded="R"
-              leftIcon={<ArrowDownTrayIcon aria-hidden="true" />}
-              text="Load"
-              disabled={loading}
-              onClick={() => void loadSession()}
-            />
-          }
         />
       </Card>
 

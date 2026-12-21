@@ -1,12 +1,5 @@
 import { useRef, useState, type ChangeEvent } from 'react';
-import {
-  Button,
-  Dialog,
-  IconButton,
-  Text,
-  useFlash,
-  useToast,
-} from 'nebula-ds-react-library';
+import { Button, Dialog, PanelActionGroup, Text, useFlash, useToast } from 'nebula-ds-react-library';
 import {
   ArrowDownTrayIcon,
   ArrowUpTrayIcon,
@@ -44,27 +37,30 @@ function SessionCard({ session, players, active, onOpen, onDelete }: SessionCard
       } track${session.tracks.length === 1 ? '' : 's'} · ${formatClock(session.turnDurationMs)} turns${
         active ? ' · live' : ''
       }`}
-      actions={
-        <div className="hs-row hs-row--end">
-          <Button
-            variant="standard"
-            size="S"
-            rounded="Default"
-            leftIcon={
-              active ? <PlayIcon aria-hidden="true" /> : <ArrowUturnLeftIcon aria-hidden="true" />
-            }
-            text={active ? 'Resume' : 'Reopen'}
-            onClick={onOpen}
-          />
-          <IconButton
-            icon={<TrashIcon aria-hidden="true" />}
-            size="S"
-            variant="text"
-            rounded="R"
-            aria-label={`Delete ${session.name}`}
-            onClick={onDelete}
-          />
-        </div>
+      headerActions={
+        <PanelActionGroup
+          items={[
+            {
+              id: 'open',
+              label: active ? 'Resume' : 'Reopen',
+              icon: active ? (
+                <PlayIcon aria-hidden="true" />
+              ) : (
+                <ArrowUturnLeftIcon aria-hidden="true" />
+              ),
+              variant: 'standard',
+              onClick: onOpen,
+            },
+            {
+              id: 'delete',
+              label: `Delete ${session.name}`,
+              icon: <TrashIcon aria-hidden="true" />,
+              iconOnly: true,
+              variant: 'text',
+              onClick: onDelete,
+            },
+          ]}
+        />
       }
     >
       <div className="hs-fields">
@@ -201,40 +197,41 @@ export function SessionsView({ onOpenSession }: { onOpenSession: (sessionId: str
         <Card
           title="Data"
           subtitle="Stored in this browser. Export it to keep a backup or move to another machine."
+          headerActions={
+            <PanelActionGroup
+              items={[
+                {
+                  id: 'export',
+                  label: 'Export JSON',
+                  icon: <ArrowDownTrayIcon aria-hidden="true" />,
+                  variant: 'filled',
+                  onClick: handleExport,
+                },
+                {
+                  id: 'import',
+                  label: 'Import JSON',
+                  icon: <ArrowUpTrayIcon aria-hidden="true" />,
+                  variant: 'standard',
+                  onClick: () => fileRef.current?.click(),
+                },
+                {
+                  id: 'reset',
+                  label: 'Reset all',
+                  icon: <TrashIcon aria-hidden="true" />,
+                  variant: 'outlined',
+                  onClick: () => setResetOpen(true),
+                },
+              ]}
+            />
+          }
         >
-          <div className="hs-row">
-            <Button
-              variant="filled"
-              size="M"
-              rounded="L"
-              leftIcon={<ArrowDownTrayIcon aria-hidden="true" />}
-              text="Export JSON"
-              onClick={handleExport}
-            />
-            <Button
-              variant="standard"
-              size="M"
-              rounded="Default"
-              leftIcon={<ArrowUpTrayIcon aria-hidden="true" />}
-              text="Import JSON"
-              onClick={() => fileRef.current?.click()}
-            />
-            <Button
-              variant="outlined"
-              size="M"
-              rounded="R"
-              leftIcon={<TrashIcon aria-hidden="true" />}
-              text="Reset all"
-              onClick={() => setResetOpen(true)}
-            />
-            <input
-              ref={fileRef}
-              type="file"
-              accept="application/json,.json"
-              className="hs-visually-hidden"
-              onChange={handleImport}
-            />
-          </div>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="application/json,.json"
+            className="hs-visually-hidden"
+            onChange={handleImport}
+          />
         </Card>
 
         {data.sessions.length === 0 ? (

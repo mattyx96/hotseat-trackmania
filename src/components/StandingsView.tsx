@@ -27,7 +27,7 @@ export function StandingsView() {
     <Card
       title="General standings"
       subtitle="On every track the winner takes N points, second N-1, and so on."
-      actions={
+      headerActions={
         <div className="hs-filter">
           <Select
             label="Scope"
