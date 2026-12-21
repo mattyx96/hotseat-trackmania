@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Paper, Text } from 'nebula-ds-react-library';
+import { Panel, Text } from 'nebula-ds-react-library';
 
 interface CardProps {
   title: string;
@@ -9,13 +9,13 @@ interface CardProps {
   children: ReactNode;
 }
 
-/** Nebula `Paper` with a consistent title/subtitle + actions header row. */
+/** Flat Nebula `Panel` with a consistent title/subtitle + actions header row. */
 export function Card({ title, subtitle, actions, outline = '200', children }: CardProps) {
   return (
-    <Paper round="no" outline={outline}>
+    <Panel flat surface="default" outline={outline} className="hs-card">
       <div className="hs-cardhead">
         <div className="hs-titleblock">
-          <Text component="h6" variant="header6">
+          <Text component="h2" variant="header5">
             {title}
           </Text>
           {subtitle ? (
@@ -27,6 +27,6 @@ export function Card({ title, subtitle, actions, outline = '200', children }: Ca
         {actions ? <div className="hs-cardhead__actions">{actions}</div> : null}
       </div>
       {children}
-    </Paper>
+    </Panel>
   );
 }

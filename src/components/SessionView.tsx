@@ -1,5 +1,5 @@
 import { useEffect, useState, type KeyboardEvent } from 'react';
-import { Button, IconButton, Input, Text } from 'nebula-ds-react-library';
+import { Button, Grid, IconButton, Input, Panel, Text } from 'nebula-ds-react-library';
 import { FlagIcon, PlusIcon, StopCircleIcon, TrashIcon, TrophyIcon } from '@heroicons/react/24/solid';
 import { useNow } from '../hooks/useNow';
 import { formatClock, formatTime } from '../lib/time';
@@ -54,22 +54,22 @@ function TrackRow({ track, active, resolveName, onSelect }: TrackRowProps) {
   const best = track.results.length > 0 ? track.results[track.results.length - 1] : null;
 
   return (
-    <button
-      type="button"
-      className={active ? 'hs-trackrow hs-trackrow--active' : 'hs-trackrow'}
-      onClick={onSelect}
-    >
-      <span className="hs-trackrow__name">
-        <FlagIcon width={16} height={16} />
-        {track.name}
-      </span>
-      <span className="hs-trackrow__time hs-mono">
-        {best ? `${formatTime(best.timeMs)} · ${resolveName(best.playerId)}` : 'No record yet'}
-      </span>
-      <span className="hs-muted hs-caption">
-        {track.completedAt ? 'done' : track.timerStartedAt ? 'live' : 'paused'}
-      </span>
-    </button>
+    <Panel flat interactive aria-pressed={active} onClick={onSelect}>
+      <div className="hs-trackrow__body">
+        <span className="hs-trackrow__name">
+          <FlagIcon width={16} height={16} aria-hidden="true" />
+          <Text component="span" variant="body2">
+            {track.name}
+          </Text>
+        </span>
+        <Text component="span" variant="caption" className="hs-mono">
+          {best ? `${formatTime(best.timeMs)} · ${resolveName(best.playerId)}` : 'No record yet'}
+        </Text>
+        <Text component="span" variant="caption" className="hs-muted">
+          {track.completedAt ? 'done' : track.timerStartedAt ? 'live' : 'paused'}
+        </Text>
+      </div>
+    </Panel>
   );
 }
 
@@ -154,7 +154,7 @@ export function SessionView() {
               variant="outlined"
               size="S"
               rounded="R"
-              leftIcon={<StopCircleIcon />}
+              leftIcon={<StopCircleIcon aria-hidden="true" />}
               text="End session"
               onClick={endSession}
             />
@@ -164,7 +164,9 @@ export function SessionView() {
         <div className="hs-chips">
           {sessionPlayers.map((player: Player) => (
             <span key={player.id} className="hs-chip">
-              {player.name}
+              <Text component="span" variant="caption">
+                {player.name}
+              </Text>
             </span>
           ))}
         </div>
@@ -184,7 +186,7 @@ export function SessionView() {
                 variant="filled"
                 size="S"
                 rounded="R"
-                leftIcon={<PlusIcon />}
+                leftIcon={<PlusIcon aria-hidden="true" />}
                 text="New track"
                 onClick={() => addTrack('')}
               />
@@ -194,7 +196,7 @@ export function SessionView() {
                   variant="outlined"
                   size="S"
                   rounded="R"
-                  leftIcon={<StopCircleIcon />}
+                  leftIcon={<StopCircleIcon aria-hidden="true" />}
                   text="End track"
                   onClick={() => endTrack(activeTrack.id)}
                 />
@@ -203,24 +205,26 @@ export function SessionView() {
           }
         >
           {completed ? (
-            <div className="hs-winner">
-              <TrophyIcon width={28} height={28} className="hs-trophy" />
-              {holderId ? (
-                <div className="hs-titleblock">
-                  <Text component="p" variant="header4" className="hs-winner__name">
-                    {resolveName(holderId)} wins the track!
+            <Panel flat surface="subtle">
+              <div className="hs-winner">
+                <TrophyIcon width={28} height={28} className="hs-trophy" aria-hidden="true" />
+                {holderId ? (
+                  <div className="hs-titleblock">
+                    <Text component="p" variant="header4" className="hs-winner__name">
+                      {resolveName(holderId)} wins the track!
+                    </Text>
+                    <Text component="span" variant="body4" className="hs-muted">
+                      Best time {recordResult ? formatTime(recordResult.timeMs) : '—'} — the last player to beat
+                      the record.
+                    </Text>
+                  </div>
+                ) : (
+                  <Text component="p" variant="body3" className="hs-muted">
+                    Track ended without a record.
                   </Text>
-                  <Text component="span" variant="body4" className="hs-muted">
-                    Best time {recordResult ? formatTime(recordResult.timeMs) : '—'} — the last player to beat the
-                    record.
-                  </Text>
-                </div>
-              ) : (
-                <Text component="p" variant="body3" className="hs-muted">
-                  Track ended without a record.
-                </Text>
-              )}
-            </div>
+                )}
+              </div>
+            </Panel>
           ) : (
             <Timer
               remainingMs={remaining}
@@ -242,7 +246,7 @@ export function SessionView() {
           <div className="hs-divider" />
 
           <div className="hs-subhead">
-            <Text component="h6" variant="header6">
+            <Text component="h3" variant="header5">
               Players
             </Text>
             <Text component="span" variant="body4" className="hs-muted">
@@ -250,61 +254,82 @@ export function SessionView() {
             </Text>
           </div>
 
-          <div className="hs-players">
+          <Grid columns="auto-fill" minColumn="S" gap={4}>
             {activeTrack.players.map((player, index) => {
               const isActive = activeTrack.activePlayerId === player.playerId;
               const isHolder = holderId === player.playerId;
               const isNext = !completed && !isActive && player.playerId === nextUpId;
               const out = player.remainingMs <= 0;
+              const selectable = !out && !completed && !isActive;
               const playerRemaining = isActive && running ? remaining : player.remainingMs;
               const ratio = activeTrack.durationMs > 0 ? playerRemaining / activeTrack.durationMs : 0;
               const percent = Math.max(0, Math.min(100, ratio * 100));
               const low = !out && playerRemaining <= Math.min(60_000, activeTrack.durationMs * 0.15);
               const state = playerState({ completed, isHolder, out, isActive, running, isNext });
-              const className = `hs-player${isActive ? ' hs-player--active' : ''}${
-                out ? ' hs-player--out' : ''
-              }`;
 
               return (
-                <button
+                <Panel
                   key={player.playerId}
-                  type="button"
-                  className={className}
-                  disabled={out || completed || isActive}
-                  onClick={() => switchPlayer(activeTrack.id, player.playerId)}
-                  title={
-                    !out && !completed && !isActive
-                      ? `Hand the joypad to ${resolveName(player.playerId)}`
-                      : undefined
+                  flat
+                  interactive={selectable}
+                  surface={isActive ? 'subtle' : 'default'}
+                  onClick={
+                    selectable ? () => switchPlayer(activeTrack.id, player.playerId) : undefined
                   }
+                  aria-label={
+                    selectable ? `Hand the joypad to ${resolveName(player.playerId)}` : undefined
+                  }
+                  className={`hs-player${isActive ? ' hs-player--active' : ''}${
+                    out ? ' hs-player--out' : ''
+                  }`}
                 >
-                  <span className="hs-player__head">
-                    <span className="hs-player__order">{index + 1}</span>
-                    <span className="hs-player__name">{resolveName(player.playerId)}</span>
-                    {isHolder && <TrophyIcon width={16} height={16} className="hs-trophy" />}
-                  </span>
+                  <div className="hs-player__body">
+                    <span className="hs-player__head">
+                      <Text component="span" variant="caption" className="hs-player__order">
+                        {index + 1}
+                      </Text>
+                      <Text component="span" variant="header6" className="hs-player__name">
+                        {resolveName(player.playerId)}
+                      </Text>
+                      {isHolder && (
+                        <TrophyIcon width={16} height={16} className="hs-trophy" aria-hidden="true" />
+                      )}
+                    </span>
 
-                  <span className={out ? 'hs-player__time hs-player__time--out' : 'hs-player__time'}>
-                    {out ? 'OUT' : formatClock(playerRemaining)}
-                  </span>
+                    <Text
+                      component="span"
+                      variant="header4"
+                      className={out ? 'hs-player__time hs-player__time--out' : 'hs-player__time'}
+                    >
+                      {out ? 'OUT' : formatClock(playerRemaining)}
+                    </Text>
 
-                  <span className="hs-player__bar">
-                    <span
-                      className={low ? 'hs-player__bar-fill hs-player__bar-fill--low' : 'hs-player__bar-fill'}
-                      style={{ width: `${percent}%` }}
-                    />
-                  </span>
+                    <span className="hs-player__bar">
+                      <span
+                        className={
+                          low ? 'hs-player__bar-fill hs-player__bar-fill--low' : 'hs-player__bar-fill'
+                        }
+                        style={{ width: `${percent}%` }}
+                      />
+                    </span>
 
-                  <span className={`hs-player__state hs-player__state--${state}`}>{PLAYER_STATES[state]}</span>
-                </button>
+                    <Text
+                      component="span"
+                      variant="caption"
+                      className={`hs-player__state hs-player__state--${state}`}
+                    >
+                      {PLAYER_STATES[state]}
+                    </Text>
+                  </div>
+                </Panel>
               );
             })}
-          </div>
+          </Grid>
 
           <div className="hs-divider" />
 
           <div className="hs-subhead">
-            <Text component="h6" variant="header6">
+            <Text component="h3" variant="header5">
               Record history
             </Text>
             <Text component="span" variant="body4" className="hs-muted">
@@ -323,12 +348,24 @@ export function SessionView() {
                 const isRecord = position === 1;
                 return (
                   <li key={result.id} className={isRecord ? 'hs-result hs-result--record' : 'hs-result'}>
-                    <span className={`hs-rank hs-rank--${Math.min(position, 4)}`}>{position}</span>
-                    <span className="hs-result__player">{resolveName(result.playerId)}</span>
-                    <span className="hs-result__time hs-mono">{formatTime(result.timeMs)}</span>
-                    <span className="hs-result__tag">{isRecord ? 'record' : 'former'}</span>
+                    <Text
+                      component="span"
+                      variant="caption"
+                      className={`hs-rank hs-rank--${Math.min(position, 4)}`}
+                    >
+                      {position}
+                    </Text>
+                    <Text component="span" variant="body2" className="hs-result__player">
+                      {resolveName(result.playerId)}
+                    </Text>
+                    <Text component="span" variant="body2" className="hs-result__time hs-mono">
+                      {formatTime(result.timeMs)}
+                    </Text>
+                    <Text component="span" variant="caption" className="hs-result__tag">
+                      {isRecord ? 'record' : 'former'}
+                    </Text>
                     <IconButton
-                      icon={<TrashIcon />}
+                      icon={<TrashIcon aria-hidden="true" />}
                       size="S"
                       variant="text"
                       rounded="R"
@@ -343,25 +380,26 @@ export function SessionView() {
         </Card>
       ) : (
         <Card title="Start the first track" subtitle="The first player's countdown starts as soon as you add it.">
-          <div className="hs-row">
-            <Input
-              label="Track name"
-              placeholder="A07 — Dirt"
-              value={trackName}
-              onChange={(event) => setTrackName(event.target.value)}
-              onKeyDown={handleTrackKeyDown}
-              fullWidth
-              className="hs-grow"
-            />
-            <Button
-              variant="filled"
-              size="M"
-              rounded="R"
-              leftIcon={<PlusIcon />}
-              text="Start track"
-              onClick={createTrack}
-            />
-          </div>
+          <Input
+            label="Track name"
+            placeholder="A07 — Dirt"
+            value={trackName}
+            onChange={(event) => setTrackName(event.target.value)}
+            onKeyDown={handleTrackKeyDown}
+            clearable
+            onClear={() => setTrackName('')}
+            fullWidth
+            action={
+              <Button
+                variant="filled"
+                size="M"
+                rounded="R"
+                leftIcon={<PlusIcon aria-hidden="true" />}
+                text="Start track"
+                onClick={createTrack}
+              />
+            }
+          />
         </Card>
       )}
 
@@ -374,25 +412,26 @@ export function SessionView() {
         }
       >
         <div className="hs-fields">
-          <div className="hs-row">
-            <Input
-              label="Next track"
-              placeholder="Track name"
-              value={trackName}
-              onChange={(event) => setTrackName(event.target.value)}
-              onKeyDown={handleTrackKeyDown}
-              fullWidth
-              className="hs-grow"
-            />
-            <Button
-              variant="standard"
-              size="M"
-              rounded="R"
-              leftIcon={<PlusIcon />}
-              text="Add track"
-              onClick={createTrack}
-            />
-          </div>
+          <Input
+            label="Next track"
+            placeholder="Track name"
+            value={trackName}
+            onChange={(event) => setTrackName(event.target.value)}
+            onKeyDown={handleTrackKeyDown}
+            clearable
+            onClear={() => setTrackName('')}
+            fullWidth
+            action={
+              <Button
+                variant="standard"
+                size="M"
+                rounded="R"
+                leftIcon={<PlusIcon aria-hidden="true" />}
+                text="Add track"
+                onClick={createTrack}
+              />
+            }
+          />
 
           {activeSession.tracks.length === 0 ? (
             <Text component="p" variant="body3" className="hs-empty">

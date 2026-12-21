@@ -37,7 +37,7 @@ export function Timer({
   return (
     <div className="hs-timer">
       <div className="hs-timer__status">
-        <span className={running ? 'hs-dot hs-dot--live' : 'hs-dot'} />
+        <span className={running ? 'hs-dot hs-dot--live' : 'hs-dot'} aria-hidden="true" />
         <Text component="span" variant="body4" className="hs-muted">
           {running ? 'Racing' : 'Paused'} · {playerName}
         </Text>
@@ -58,19 +58,19 @@ export function Timer({
       <div className="hs-timer__controls">
         {running ? (
           <Button
-            variant="filled"
+            variant="outlined"
             size="M"
             rounded="L"
-            leftIcon={<PauseIcon />}
+            leftIcon={<PauseIcon aria-hidden="true" />}
             text="Stop"
             onClick={onStop}
           />
         ) : (
           <Button
-            variant="filled"
+            variant="outlined"
             size="M"
             rounded="L"
-            leftIcon={<PlayIcon />}
+            leftIcon={<PlayIcon aria-hidden="true" />}
             text="Start"
             onClick={onStart}
           />
@@ -81,6 +81,7 @@ export function Timer({
             key={adjustment.label}
             variant="standard"
             size="M"
+            rounded="Default"
             text={adjustment.label}
             onClick={() => onAdjust(adjustment.delta)}
           />
@@ -89,7 +90,8 @@ export function Timer({
         <Button
           variant="standard"
           size="M"
-          leftIcon={<ArrowPathIcon />}
+          rounded="Default"
+          leftIcon={<ArrowPathIcon aria-hidden="true" />}
           text="Reset turn"
           onClick={onReset}
         />
@@ -100,7 +102,7 @@ export function Timer({
           variant="standard"
           size="M"
           rounded="R"
-          rightIcon={<ArrowRightIcon />}
+          rightIcon={<ArrowRightIcon aria-hidden="true" />}
           text="Next player"
           onClick={onPass}
         />

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Dialog, Input, Text, useToast } from 'nebula-ds-react-library';
+import { Button, Dialog, Input, Text, useFlash, useToast } from 'nebula-ds-react-library';
 import { TrophyIcon } from '@heroicons/react/24/solid';
 import { bestTime } from '../lib/scoring';
 import { formatTime, parseTime } from '../lib/time';
@@ -13,6 +13,7 @@ interface RecordTimeDialogProps {
 
 export function RecordTimeDialog({ track, playerName }: RecordTimeDialogProps) {
   const { recordTime } = useApp();
+  const { flash } = useFlash();
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const [timeText, setTimeText] = useState('');
@@ -35,8 +36,18 @@ export function RecordTimeDialog({ track, playerName }: RecordTimeDialogProps) {
 
   const handleSave = () => {
     setTouched(true);
-    if (!isValid || parsed === null) return;
+    if (!isValid || parsed === null) {
+      flash('error');
+      toast.error({
+        title: 'Cannot save record',
+        description: tooSlow
+          ? `Slower than the current record (${formatTime(best)}).`
+          : 'Enter a valid time, for example 1:23.456.',
+      });
+      return;
+    }
     recordTime(track.id, parsed);
+    flash('success');
     toast.success({
       title: 'New record!',
       description: `${playerName} — ${formatTime(parsed)}. Joypad moves on.`,
@@ -47,9 +58,10 @@ export function RecordTimeDialog({ track, playerName }: RecordTimeDialogProps) {
   return (
     <Dialog
       text="Record time"
-      leftIcon={<TrophyIcon />}
+      leftIcon={<TrophyIcon aria-hidden="true" />}
       variant="filled"
       size="M"
+      rounded="Default"
       title="Record a new time"
       description={
         best !== null
@@ -58,8 +70,21 @@ export function RecordTimeDialog({ track, playerName }: RecordTimeDialogProps) {
       }
       open={open}
       onOpenChange={handleOpenChange}
+      footerActions={
+        <div className="nb-panel__bay-row">
+          <Button
+            variant="standard"
+            size="S"
+            rounded="Default"
+            text="Cancel"
+            onClick={() => setOpen(false)}
+          />
+          <Button variant="filled" size="S" rounded="R" text="Save record" onClick={handleSave} />
+        </div>
+      }
     >
       <form
+        id="record-time-form"
         className="hs-fields"
         onSubmit={(event) => {
           event.preventDefault();
@@ -70,7 +95,11 @@ export function RecordTimeDialog({ track, playerName }: RecordTimeDialogProps) {
           <Text component="span" variant="body4" className="hs-muted">
             Recording for
           </Text>
-          <span className="hs-chip">{playerName}</span>
+          <span className="hs-chip">
+            <Text component="span" variant="caption">
+              {playerName}
+            </Text>
+          </span>
         </div>
 
         <Input
@@ -78,6 +107,8 @@ export function RecordTimeDialog({ track, playerName }: RecordTimeDialogProps) {
           placeholder="1:23.456"
           value={timeText}
           onChange={(event) => setTimeText(event.target.value)}
+          clearable
+          onClear={() => setTimeText('')}
           errors={touched && parsed === null ? ['Enter a valid time, for example 1:23.456'] : undefined}
           helperText={
             tooSlow && best !== null
@@ -87,10 +118,6 @@ export function RecordTimeDialog({ track, playerName }: RecordTimeDialogProps) {
           isRequired
           fullWidth
         />
-
-        <div className="hs-row hs-row--end">
-          <Button type="submit" variant="filled" size="M" rounded="R" text="Save record" />
-        </div>
       </form>
     </Dialog>
   );
