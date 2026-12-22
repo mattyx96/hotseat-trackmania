@@ -7,6 +7,7 @@ import {
   Text,
   ThemeProvider,
   ToastProvider,
+  useBreakpoint,
   useFlash,
   useTheme,
   useToast,
@@ -16,7 +17,6 @@ import {
   MoonIcon,
   PlayIcon,
   RectangleStackIcon,
-  SignalIcon,
   SunIcon,
   TrophyIcon,
 } from '@heroicons/react/24/solid';
@@ -39,11 +39,18 @@ const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
 ];
 
 function AppShell() {
-  const { activeSession, reopenSession, importSession } = useApp();
+  const { activeSession, activeTrack, sessionPlayers, reopenSession, importSession } = useApp();
   const { theme, setTheme } = useTheme();
+  const { isMobile } = useBreakpoint();
   const { flash } = useFlash();
   const toast = useToast();
   const [tab, setTab] = useState<Tab>('play');
+
+  const timerRunning = Boolean(activeTrack && !activeTrack.completedAt && activeTrack.timerStartedAt);
+  const activePlayerName =
+    timerRunning && activeTrack?.activePlayerId
+      ? sessionPlayers.find((player) => player.id === activeTrack.activePlayerId)?.name
+      : null;
 
   // Deep link: /?session=<code> loads a shared session once, then cleans the URL.
   useEffect(() => {
@@ -86,34 +93,50 @@ function AppShell() {
   return (
     <div className="hs-shell">
       <Horizon mode="orbital" backdrop />
-      <Panel
-        surface="elevated"
-        className="hs-shell__panel"
-        title={
-          <div className="hs-brand">
-            <Text component="span" variant="header4" className="hs-brand__title">
-              HOTSEAT
-            </Text>
-            <Text component="span" variant="body4" className="hs-muted">
-              Trackmania hotseat companion
-            </Text>
-          </div>
-        }
-        headerActions={
+
+      <header className="hs-header">
+        <div className="hs-brand">
+          <Text component="span" variant="header4" className="hs-brand__title">
+            HOTSEAT
+          </Text>
+          <Text component="span" variant="body4" className="hs-muted">
+            Trackmania hotseat companion
+          </Text>
+        </div>
+
+        <nav className="hs-nav" aria-label="Sections">
+          <PanelActionGroup
+            stackShape="pill"
+            items={TABS.map((item) => ({
+              id: item.id,
+              label: item.label,
+              icon: item.icon,
+              iconOnly: isMobile,
+              variant: tab === item.id ? ('outlined' as const) : ('standard' as const),
+              onClick: () => setTab(item.id),
+            }))}
+          />
+        </nav>
+
+        <div className="hs-header__actions">
+          {timerRunning ? (
+            <span className="hs-live" role="status" aria-live="polite">
+              <span className="hs-dot hs-dot--live" aria-hidden="true" />
+              <Text component="span" variant="caption" className="hs-live__text">
+                Live{activePlayerName ? ` · ${activePlayerName}` : ''}
+              </Text>
+            </span>
+          ) : activeSession ? (
+            <span className="hs-live hs-live--paused">
+              <span className="hs-dot" aria-hidden="true" />
+              <Text component="span" variant="caption" className="hs-muted">
+                Paused
+              </Text>
+            </span>
+          ) : null}
+
           <PanelActionGroup
             items={[
-              ...(activeSession
-                ? [
-                    {
-                      id: 'live',
-                      label: 'Live session — open Play',
-                      icon: <SignalIcon aria-hidden="true" />,
-                      iconOnly: true,
-                      variant: 'outlined' as const,
-                      onClick: () => setTab('play'),
-                    },
-                  ]
-                : []),
               {
                 id: 'theme',
                 label: theme === 'dark' ? 'Light' : 'Dark',
@@ -123,25 +146,18 @@ function AppShell() {
                   ) : (
                     <MoonIcon aria-hidden="true" />
                   ),
+                variant: 'standard',
                 onClick: () => setTheme(theme === 'dark' ? 'light' : 'dark'),
               },
             ]}
           />
-        }
-        leftSideActions={
-          <PanelActionGroup
-            orientation="vertical"
-            items={TABS.map((item) => ({
-              id: item.id,
-              label: item.label,
-              icon: item.icon,
-              iconOnly: true,
-              variant: tab === item.id ? ('outlined' as const) : ('standard' as const),
-              rounded: 'L' as const,
-              onClick: () => setTab(item.id),
-            }))}
-          />
-        }
+        </div>
+      </header>
+
+      <Panel
+        surface="elevated"
+        accentBorder={timerRunning}
+        className="hs-shell__panel"
       >
         <main className="hs-main">
           {tab === 'play' && (activeSession ? <SessionView /> : <SetupScreen />)}
