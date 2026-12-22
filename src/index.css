@@ -64,7 +64,7 @@ body,
 }
 
 .hs-live__text {
-  color: var(--nb-primary-accessible);
+  color: var(--nb-primary-accessible, var(--nb-primary-500));
 }
 
 .hs-shell__panel {
@@ -83,12 +83,11 @@ body,
 }
 
 .hs-brand__title {
-  color: var(--nb-primary-accessible);
+  color: var(--nb-primary-accessible, var(--nb-primary-500));
 }
 
 .hs-main {
   min-height: var(--nb-0);
-  padding: var(--nb-5) var(--nb-6);
 }
 
 /* ---------- Layout helpers ---------- */
@@ -199,7 +198,7 @@ body,
 }
 
 .hs-timer__value--running {
-  color: var(--nb-primary-accessible);
+  color: var(--nb-primary-accessible, var(--nb-primary-500));
   animation: hs-breathe 1.8s ease-in-out infinite;
 }
 
@@ -323,7 +322,7 @@ body,
 }
 
 .hs-result--record .hs-result__tag {
-  color: var(--nb-primary-accessible);
+  color: var(--nb-primary-accessible, var(--nb-primary-500));
 }
 
 .hs-result__time {
@@ -366,7 +365,7 @@ body,
 }
 
 .hs-suggestion__time {
-  color: var(--nb-primary-accessible);
+  color: var(--nb-primary-accessible, var(--nb-primary-500));
   white-space: nowrap;
 }
 
@@ -454,7 +453,7 @@ body,
 
 .hs-player__state--racing,
 .hs-player__state--winner {
-  color: var(--nb-primary-accessible);
+  color: var(--nb-primary-accessible, var(--nb-primary-500));
 }
 
 .hs-player__state--next {
@@ -472,7 +471,7 @@ body,
 }
 
 .hs-winner__name {
-  color: var(--nb-primary-accessible);
+  color: var(--nb-primary-accessible, var(--nb-primary-500));
 }
 
 /* ---------- Tables ---------- */
@@ -513,7 +512,7 @@ body,
 }
 
 .hs-points {
-  color: var(--nb-primary-accessible);
+  color: var(--nb-primary-accessible, var(--nb-primary-500));
 }
 
 /* ---------- Session track list ---------- */
@@ -577,7 +576,7 @@ body,
 }
 
 .hs-trackcard__best {
-  color: var(--nb-primary-accessible);
+  color: var(--nb-primary-accessible, var(--nb-primary-500));
 }
 
 .hs-chasers {
@@ -660,12 +659,6 @@ body,
 
   .hs-header__actions {
     margin-left: auto;
-  }
-}
-
-@media (max-width: 640px) {
-  .hs-main {
-    padding: var(--nb-4);
   }
 }
 

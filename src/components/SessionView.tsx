@@ -208,11 +208,7 @@ export function SessionView() {
         {activeTrack ? (
           <Card
             title={activeTrack.name}
-            subtitle={
-              completed
-                ? 'Track complete'
-                : `Now playing: ${active ? resolveName(active.playerId) : '—'}`
-            }
+            subtitle={completed ? 'Track complete' : undefined}
             headerActions={
               <PanelActionGroup
                 items={

@@ -172,7 +172,7 @@ function AppShell() {
 
 export default function App() {
   return (
-    <ThemeProvider theme="dark" stylePreset="apollo-ceramic" target="document">
+    <ThemeProvider theme="dark" target="document">
       <FlashProvider>
         <ToastProvider placement="bottom-end">
           <AppProvider>
