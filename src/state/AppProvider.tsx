@@ -229,11 +229,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const session = prev.sessions.find((candidate) => candidate.id === prev.activeSessionId);
       if (!session) return prev;
 
-      const now = Date.now();
       const track: Track = {
         id,
         name: name.trim() || `Track ${session.tracks.length + 1}`,
-        createdAt: new Date(now).toISOString(),
+        createdAt: new Date().toISOString(),
         durationMs: session.turnDurationMs,
         players: session.playerIds.map((playerId) => ({ playerId, remainingMs: session.turnDurationMs })),
         activePlayerId: session.playerIds[0] ?? null,
