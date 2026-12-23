@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import {
   FlashProvider,
   Horizon,
+  Menu,
   Panel,
   PanelActionGroup,
   Text,
@@ -13,6 +14,8 @@ import {
   useToast,
 } from 'nebula-ds-react-library';
 import {
+  Bars3Icon,
+  CheckIcon,
   FlagIcon,
   MoonIcon,
   PlayIcon,
@@ -32,10 +35,18 @@ import { SessionsView } from './components/SessionsView';
 type Tab = 'play' | 'standings' | 'tracks' | 'sessions';
 
 const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
-  { id: 'play', label: 'Play', icon: <PlayIcon aria-hidden="true" /> },
-  { id: 'standings', label: 'Standings', icon: <TrophyIcon aria-hidden="true" /> },
-  { id: 'tracks', label: 'Tracks', icon: <FlagIcon aria-hidden="true" /> },
-  { id: 'sessions', label: 'Sessions', icon: <RectangleStackIcon aria-hidden="true" /> },
+  { id: 'play', label: 'Play', icon: <PlayIcon width={16} height={16} aria-hidden="true" /> },
+  {
+    id: 'standings',
+    label: 'Standings',
+    icon: <TrophyIcon width={16} height={16} aria-hidden="true" />,
+  },
+  { id: 'tracks', label: 'Tracks', icon: <FlagIcon width={16} height={16} aria-hidden="true" /> },
+  {
+    id: 'sessions',
+    label: 'Sessions',
+    icon: <RectangleStackIcon width={16} height={16} aria-hidden="true" />,
+  },
 ];
 
 function AppShell() {
@@ -90,69 +101,121 @@ function AppShell() {
     setTab('play');
   };
 
+  const liveStatus = timerRunning ? (
+    <span className="hs-live" role="status" aria-live="polite">
+      <span className="hs-dot hs-dot--live" aria-hidden="true" />
+      <Text component="span" variant="caption" className="hs-live__text">
+        Live{activePlayerName ? ` · ${activePlayerName}` : ''}
+      </Text>
+    </span>
+  ) : activeSession ? (
+    <span className="hs-live hs-live--paused">
+      <span className="hs-dot" aria-hidden="true" />
+      <Text component="span" variant="caption" className="hs-muted">
+        Paused
+      </Text>
+    </span>
+  ) : null;
+
+  const themeLabel = theme === 'dark' ? 'Light' : 'Dark';
+  const themeIcon =
+    theme === 'dark' ? (
+      <SunIcon width={16} height={16} aria-hidden="true" />
+    ) : (
+      <MoonIcon width={16} height={16} aria-hidden="true" />
+    );
+
+  const mobileMenuItems = [
+    ...TABS.map((item) => ({
+      value: item.id,
+      text: item.label,
+      leftIcon: item.icon,
+      rightIcon:
+        tab === item.id ? <CheckIcon width={16} height={16} aria-hidden="true" /> : undefined,
+    })),
+    {
+      value: 'theme',
+      text: `${themeLabel} theme`,
+      leftIcon: themeIcon,
+    },
+  ];
+
+  const handleMobileMenu = (value: string) => {
+    if (value === 'theme') {
+      setTheme(theme === 'dark' ? 'light' : 'dark');
+      return;
+    }
+    setTab(value as Tab);
+  };
+
   return (
     <div className="hs-shell">
       <Horizon mode="orbital" backdrop />
 
-      <header className="hs-header">
-        <div className="hs-brand">
-          <Text component="span" variant="header4" className="hs-brand__title">
-            HOTSEAT
-          </Text>
-          <Text component="span" variant="body4" className="hs-muted">
-            Trackmania hotseat companion
-          </Text>
-        </div>
+      {isMobile ? (
+        <header className="hs-header hs-header--compact">
+          <div className="hs-brand">
+            <Text component="span" variant="header4" className="hs-brand__title">
+              HOTSEAT
+            </Text>
+          </div>
 
-        <nav className="hs-nav" aria-label="Sections">
-          <PanelActionGroup
-            stackShape="pill"
-            items={TABS.map((item) => ({
-              id: item.id,
-              label: item.label,
-              icon: item.icon,
-              iconOnly: isMobile,
-              variant: tab === item.id ? ('outlined' as const) : ('standard' as const),
-              onClick: () => setTab(item.id),
-            }))}
-          />
-        </nav>
+          <div className="hs-header__actions">
+            {liveStatus}
+            <Menu
+              iconOnly
+              icon={<Bars3Icon aria-hidden="true" />}
+              triggerAriaLabel="Open navigation menu"
+              size="S"
+              variant="standard"
+              rounded="R"
+              mode="sheet"
+              title="Hotseat menu"
+              items={mobileMenuItems}
+              onSelect={handleMobileMenu}
+            />
+          </div>
+        </header>
+      ) : (
+        <header className="hs-header">
+          <div className="hs-brand">
+            <Text component="span" variant="header4" className="hs-brand__title">
+              HOTSEAT
+            </Text>
+            <Text component="span" variant="body4" className="hs-muted">
+              Trackmania hotseat companion
+            </Text>
+          </div>
 
-        <div className="hs-header__actions">
-          {timerRunning ? (
-            <span className="hs-live" role="status" aria-live="polite">
-              <span className="hs-dot hs-dot--live" aria-hidden="true" />
-              <Text component="span" variant="caption" className="hs-live__text">
-                Live{activePlayerName ? ` · ${activePlayerName}` : ''}
-              </Text>
-            </span>
-          ) : activeSession ? (
-            <span className="hs-live hs-live--paused">
-              <span className="hs-dot" aria-hidden="true" />
-              <Text component="span" variant="caption" className="hs-muted">
-                Paused
-              </Text>
-            </span>
-          ) : null}
+          <nav className="hs-nav" aria-label="Sections">
+            <PanelActionGroup
+              stackShape="pill"
+              items={TABS.map((item) => ({
+                id: item.id,
+                label: item.label,
+                icon: item.icon,
+                variant: tab === item.id ? ('outlined' as const) : ('standard' as const),
+                onClick: () => setTab(item.id),
+              }))}
+            />
+          </nav>
 
-          <PanelActionGroup
-            items={[
-              {
-                id: 'theme',
-                label: theme === 'dark' ? 'Light' : 'Dark',
-                icon:
-                  theme === 'dark' ? (
-                    <SunIcon aria-hidden="true" />
-                  ) : (
-                    <MoonIcon aria-hidden="true" />
-                  ),
-                variant: 'standard',
-                onClick: () => setTheme(theme === 'dark' ? 'light' : 'dark'),
-              },
-            ]}
-          />
-        </div>
-      </header>
+          <div className="hs-header__actions">
+            {liveStatus}
+            <PanelActionGroup
+              items={[
+                {
+                  id: 'theme',
+                  label: themeLabel,
+                  icon: themeIcon,
+                  variant: 'standard',
+                  onClick: () => setTheme(theme === 'dark' ? 'light' : 'dark'),
+                },
+              ]}
+            />
+          </div>
+        </header>
+      )}
 
       <Panel
         surface="elevated"

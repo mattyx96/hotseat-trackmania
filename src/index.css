@@ -48,6 +48,17 @@ body,
   flex-shrink: 0;
 }
 
+.hs-header--compact {
+  flex-wrap: nowrap;
+  gap: var(--nb-3);
+  padding-bottom: var(--nb-3);
+}
+
+.hs-header--compact .hs-header__actions {
+  margin-left: auto;
+  gap: var(--nb-2);
+}
+
 .hs-live {
   display: inline-flex;
   align-items: center;
