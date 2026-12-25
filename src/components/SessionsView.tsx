@@ -1,11 +1,19 @@
-import { useRef, type ChangeEvent } from 'react';
-import { Button, IconButton, Text, useToast } from 'nebula-ds-react-library';
-import { ArrowDownTrayIcon, ArrowUpTrayIcon, ArrowUturnLeftIcon, PlayIcon, TrashIcon } from '@heroicons/react/24/solid';
+import { useRef, useState, type ChangeEvent } from 'react';
+import { Button, Dialog, PanelActionGroup, Text, useFlash, useToast } from 'nebula-ds-react-library';
+import {
+  ArrowDownTrayIcon,
+  ArrowUpTrayIcon,
+  ArrowUturnLeftIcon,
+  PencilSquareIcon,
+  PlayIcon,
+  TrashIcon,
+} from '@heroicons/react/24/solid';
 import { computeStandings, rankTrack } from '../lib/scoring';
 import { downloadData, readDataFile } from '../lib/storage';
 import { formatClock, formatTime } from '../lib/time';
 import { useApp } from '../state/appContext';
 import { Card } from './Card';
+import { EditSessionDialog } from './EditSessionDialog';
 import type { Player, Session } from '../types';
 
 interface SessionCardProps {
@@ -13,10 +21,11 @@ interface SessionCardProps {
   players: Player[];
   active: boolean;
   onOpen: () => void;
+  onEdit: () => void;
   onDelete: () => void;
 }
 
-function SessionCard({ session, players, active, onOpen, onDelete }: SessionCardProps) {
+function SessionCard({ session, players, active, onOpen, onEdit, onDelete }: SessionCardProps) {
   const roster = session.playerIds
     .map((id) => players.find((player) => player.id === id))
     .filter((player): player is Player => Boolean(player));
@@ -31,32 +40,47 @@ function SessionCard({ session, players, active, onOpen, onDelete }: SessionCard
       } track${session.tracks.length === 1 ? '' : 's'} · ${formatClock(session.turnDurationMs)} turns${
         active ? ' · live' : ''
       }`}
-      actions={
-        <div className="hs-row hs-row--end">
-          <Button
-            variant="standard"
-            size="S"
-            rounded="R"
-            leftIcon={active ? <PlayIcon /> : <ArrowUturnLeftIcon />}
-            text={active ? 'Resume' : 'Reopen'}
-            onClick={onOpen}
-          />
-          <IconButton
-            icon={<TrashIcon />}
-            size="S"
-            variant="text"
-            rounded="R"
-            aria-label={`Delete ${session.name}`}
-            onClick={onDelete}
-          />
-        </div>
+      headerActions={
+        <PanelActionGroup
+          items={[
+            {
+              id: 'open',
+              label: active ? 'Resume' : 'Reopen',
+              icon: active ? (
+                <PlayIcon aria-hidden="true" />
+              ) : (
+                <ArrowUturnLeftIcon aria-hidden="true" />
+              ),
+              variant: 'standard',
+              onClick: onOpen,
+            },
+            {
+              id: 'edit',
+              label: `Edit ${session.name}`,
+              icon: <PencilSquareIcon aria-hidden="true" />,
+              iconOnly: true,
+              variant: 'text',
+              onClick: onEdit,
+            },
+            {
+              id: 'delete',
+              label: `Delete ${session.name}`,
+              icon: <TrashIcon aria-hidden="true" />,
+              iconOnly: true,
+              variant: 'text',
+              onClick: onDelete,
+            },
+          ]}
+        />
       }
     >
       <div className="hs-fields">
         <div className="hs-chips">
           {roster.map((player) => (
             <span key={player.id} className="hs-chip">
-              {player.name}
+              <Text component="span" variant="caption">
+                {player.name}
+              </Text>
             </span>
           ))}
         </div>
@@ -70,10 +94,26 @@ function SessionCard({ session, players, active, onOpen, onDelete }: SessionCard
             <table className="hs-table">
               <thead>
                 <tr>
-                  <th>Track</th>
-                  <th>Winner</th>
-                  <th className="hs-table__num">Time</th>
-                  <th>Other records</th>
+                  <th>
+                    <Text component="span" variant="caption" className="hs-muted">
+                      Track
+                    </Text>
+                  </th>
+                  <th>
+                    <Text component="span" variant="caption" className="hs-muted">
+                      Winner
+                    </Text>
+                  </th>
+                  <th className="hs-table__num">
+                    <Text component="span" variant="caption" className="hs-muted">
+                      Time
+                    </Text>
+                  </th>
+                  <th>
+                    <Text component="span" variant="caption" className="hs-muted">
+                      Other records
+                    </Text>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -81,16 +121,28 @@ function SessionCard({ session, players, active, onOpen, onDelete }: SessionCard
                   const ranking = rankTrack(track, roster);
                   return (
                     <tr key={track.id}>
-                      <td className="hs-table__player">{track.name}</td>
-                      <td>{ranking.best?.playerName ?? '—'}</td>
-                      <td className="hs-table__num hs-mono">
-                        {ranking.best ? formatTime(ranking.best.timeMs) : '—'}
+                      <td>
+                        <Text component="span" variant="body2">
+                          {track.name}
+                        </Text>
                       </td>
-                      <td className="hs-muted hs-caption">
-                        {ranking.entries
-                          .slice(1)
-                          .map((entry) => `${entry.playerName} ${formatTime(entry.timeMs)}`)
-                          .join(' · ') || '—'}
+                      <td>
+                        <Text component="span" variant="body3">
+                          {ranking.best?.playerName ?? '—'}
+                        </Text>
+                      </td>
+                      <td className="hs-table__num">
+                        <Text component="span" variant="body3" className="hs-mono">
+                          {ranking.best ? formatTime(ranking.best.timeMs) : '—'}
+                        </Text>
+                      </td>
+                      <td>
+                        <Text component="span" variant="caption" className="hs-muted">
+                          {ranking.entries
+                            .slice(1)
+                            .map((entry) => `${entry.playerName} ${formatTime(entry.timeMs)}`)
+                            .join(' · ') || '—'}
+                        </Text>
                       </td>
                     </tr>
                   );
@@ -113,8 +165,11 @@ function SessionCard({ session, players, active, onOpen, onDelete }: SessionCard
 
 export function SessionsView({ onOpenSession }: { onOpenSession: (sessionId: string) => void }) {
   const { data, deleteSession, replaceData, resetAll } = useApp();
+  const { flash } = useFlash();
   const toast = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
+  const [resetOpen, setResetOpen] = useState(false);
+  const [editingSession, setEditingSession] = useState<Session | null>(null);
 
   const handleImport = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -122,8 +177,10 @@ export function SessionsView({ onOpenSession }: { onOpenSession: (sessionId: str
     try {
       const next = await readDataFile(file);
       replaceData(next);
+      flash('success');
       toast.success({ title: 'Data imported', description: file.name });
     } catch (error) {
+      flash('error');
       toast.error({
         title: 'Import failed',
         description: error instanceof Error ? error.message : 'Could not read that file.',
@@ -133,43 +190,53 @@ export function SessionsView({ onOpenSession }: { onOpenSession: (sessionId: str
     }
   };
 
-  const handleReset = () => {
-    if (window.confirm('Delete every session, track and time? This cannot be undone.')) {
-      resetAll();
-      toast.success({ title: 'Data cleared' });
-    }
+  const handleExport = () => {
+    downloadData(data);
+    flash('success');
+    toast.success({ title: 'Data exported' });
+  };
+
+  const confirmReset = () => {
+    resetAll();
+    setResetOpen(false);
+    flash('success');
+    toast.success({ title: 'Data cleared' });
   };
 
   return (
-    <div className="hs-stack">
-      <Card
-        title="Data"
-        subtitle="Stored in this browser. Export it to keep a backup or move to another machine."
-      >
-        <div className="hs-row">
-          <Button
-            variant="filled"
-            size="M"
-            rounded="L"
-            leftIcon={<ArrowDownTrayIcon />}
-            text="Export JSON"
-            onClick={() => downloadData(data)}
-          />
-          <Button
-            variant="standard"
-            size="M"
-            leftIcon={<ArrowUpTrayIcon />}
-            text="Import JSON"
-            onClick={() => fileRef.current?.click()}
-          />
-          <Button
-            variant="outlined"
-            size="M"
-            rounded="R"
-            leftIcon={<TrashIcon />}
-            text="Reset all"
-            onClick={handleReset}
-          />
+    <>
+      <div className="hs-stack">
+        <Card
+          title="Data"
+          subtitle="Stored in this browser. Export it to keep a backup or move to another machine."
+          headerActions={
+            <PanelActionGroup
+              items={[
+                {
+                  id: 'export',
+                  label: 'Export JSON',
+                  icon: <ArrowDownTrayIcon aria-hidden="true" />,
+                  variant: 'filled',
+                  onClick: handleExport,
+                },
+                {
+                  id: 'import',
+                  label: 'Import JSON',
+                  icon: <ArrowUpTrayIcon aria-hidden="true" />,
+                  variant: 'standard',
+                  onClick: () => fileRef.current?.click(),
+                },
+                {
+                  id: 'reset',
+                  label: 'Reset all',
+                  icon: <TrashIcon aria-hidden="true" />,
+                  variant: 'outlined',
+                  onClick: () => setResetOpen(true),
+                },
+              ]}
+            />
+          }
+        >
           <input
             ref={fileRef}
             type="file"
@@ -177,27 +244,70 @@ export function SessionsView({ onOpenSession }: { onOpenSession: (sessionId: str
             className="hs-visually-hidden"
             onChange={handleImport}
           />
-        </div>
-      </Card>
-
-      {data.sessions.length === 0 ? (
-        <Card title="Sessions">
-          <Text component="p" variant="body3" className="hs-empty">
-            No sessions yet. Head to Play and start one.
-          </Text>
         </Card>
-      ) : (
-        data.sessions.map((session) => (
-          <SessionCard
-            key={session.id}
-            session={session}
-            players={data.players}
-            active={session.id === data.activeSessionId}
-            onOpen={() => onOpenSession(session.id)}
-            onDelete={() => deleteSession(session.id)}
-          />
-        ))
-      )}
-    </div>
+
+        {data.sessions.length === 0 ? (
+          <Card title="Sessions">
+            <Text component="p" variant="body3" className="hs-empty">
+              No sessions yet. Head to Play and start one.
+            </Text>
+          </Card>
+        ) : (
+          data.sessions.map((session) => (
+            <SessionCard
+              key={session.id}
+              session={session}
+              players={data.players}
+              active={session.id === data.activeSessionId}
+              onOpen={() => onOpenSession(session.id)}
+              onEdit={() => setEditingSession(session)}
+              onDelete={() => {
+                deleteSession(session.id);
+                flash('success');
+                toast.success({ title: 'Session deleted', description: session.name });
+              }}
+            />
+          ))
+        )}
+      </div>
+
+      {editingSession ? (
+        <EditSessionDialog
+          session={editingSession}
+          open
+          onOpenChange={(open) => {
+            if (!open) setEditingSession(null);
+          }}
+        />
+      ) : null}
+
+      <Dialog
+        open={resetOpen}
+        onOpenChange={setResetOpen}
+        role="alertdialog"
+        accentBorder
+        title="Reset all data?"
+        description="Delete every session, track and time? This cannot be undone."
+        footerActions={
+          <div className="nb-panel__bay-row">
+            <Button
+              variant="standard"
+              size="S"
+              rounded="Default"
+              text="Cancel"
+              onClick={() => setResetOpen(false)}
+            />
+            <Button
+              variant="filled"
+              size="S"
+              rounded="R"
+              leftIcon={<TrashIcon aria-hidden="true" />}
+              text="Reset all"
+              onClick={confirmReset}
+            />
+          </div>
+        }
+      />
+    </>
   );
 }

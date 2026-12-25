@@ -27,5 +27,5 @@ _None yet._
 
 - [x] Timer only runs on **Start**; switching player or recording a record stops it.
 - [x] Running vs stopped timer is obvious (accent + pulse when running, muted "Paused" when not).
-- [x] Human-readable record entry (segmented min / sec / ms with a live preview and delta).
+- [x] Human-readable record entry (auto-formatted `XX:XX.YYY`, pre-filled with the current record).
 - [x] New-record input pre-filled with the current record.

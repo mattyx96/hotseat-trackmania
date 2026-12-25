@@ -1,5 +1,5 @@
-import { PauseIcon, PlayIcon, ArrowPathIcon, ArrowRightIcon } from '@heroicons/react/24/solid';
 import type { ReactNode } from 'react';
+import { PauseIcon, PlayIcon, ArrowPathIcon, ArrowRightIcon } from '@heroicons/react/24/solid';
 import { Button, Text } from 'nebula-ds-react-library';
 import { formatClock } from '../lib/time';
 
@@ -35,7 +35,7 @@ export function Timer({
   onPass,
   recordAction,
 }: TimerProps) {
-  const low = remainingMs <= Math.min(60_000, durationMs * 0.15);
+  const low = remainingMs > 0 && remainingMs <= Math.min(60_000, durationMs * 0.15);
   const valueClass = [
     'hs-timer__value',
     running ? 'hs-timer__value--running' : 'hs-timer__value--paused',
@@ -47,7 +47,7 @@ export function Timer({
   return (
     <div className="hs-timer">
       <div className="hs-timer__status">
-        <span className={running ? 'hs-dot hs-dot--live' : 'hs-dot'} />
+        <span className={running ? 'hs-dot hs-dot--live' : 'hs-dot'} aria-hidden="true" />
         <Text component="span" variant="body4" className="hs-muted">
           {running ? 'Racing' : 'Paused'} · {playerName}
         </Text>
@@ -58,26 +58,31 @@ export function Timer({
       </Text>
 
       <Text component="span" variant="body4" className="hs-muted">
-        {running ? `Time left for ${playerName}` : `Press Start when ${playerName} is ready`}
+        {running
+          ? `Time left for ${playerName}`
+          : remainingMs <= 0
+            ? `Add time to ${playerName} to play`
+            : `Press Start when ${playerName} is ready`}
       </Text>
 
       <div className="hs-timer__controls">
         {running ? (
           <Button
-            variant="filled"
+            variant="outlined"
             size="M"
             rounded="L"
-            leftIcon={<PauseIcon />}
+            leftIcon={<PauseIcon aria-hidden="true" />}
             text="Stop"
             onClick={onStop}
           />
         ) : (
           <Button
-            variant="filled"
+            variant="outlined"
             size="M"
             rounded="L"
-            leftIcon={<PlayIcon />}
+            leftIcon={<PlayIcon aria-hidden="true" />}
             text="Start"
+            disabled={remainingMs <= 0}
             onClick={onStart}
           />
         )}
@@ -87,6 +92,7 @@ export function Timer({
             key={adjustment.label}
             variant="standard"
             size="M"
+            rounded="Default"
             text={adjustment.label}
             onClick={() => onAdjust(adjustment.delta)}
           />
@@ -95,7 +101,8 @@ export function Timer({
         <Button
           variant="standard"
           size="M"
-          leftIcon={<ArrowPathIcon />}
+          rounded="Default"
+          leftIcon={<ArrowPathIcon aria-hidden="true" />}
           text="Reset turn"
           onClick={onReset}
         />
@@ -106,7 +113,7 @@ export function Timer({
           variant="standard"
           size="M"
           rounded="R"
-          rightIcon={<ArrowRightIcon />}
+          rightIcon={<ArrowRightIcon aria-hidden="true" />}
           text="Next player"
           onClick={onPass}
         />

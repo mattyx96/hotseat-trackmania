@@ -117,6 +117,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const updateSession = useCallback(
+    (sessionId: string, changes: { name?: string; turnDurationMs?: number }) => {
+      setData((prev) => ({
+        ...prev,
+        sessions: prev.sessions.map((session) =>
+          session.id === sessionId
+            ? {
+                ...session,
+                name: changes.name?.trim() ? changes.name.trim() : session.name,
+                turnDurationMs:
+                  changes.turnDurationMs !== undefined && changes.turnDurationMs > 0
+                    ? changes.turnDurationMs
+                    : session.turnDurationMs,
+              }
+            : session,
+        ),
+      }));
+    },
+    [],
+  );
+
   const endSession = useCallback(() => {
     setData((prev) => {
       if (!prev.activeSessionId) return prev;
@@ -331,7 +352,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       updateTrack(prev, trackId, (track) => {
         if (track.completedAt) return track;
         const target = track.players.find((player) => player.playerId === playerId);
-        if (!target || target.remainingMs <= 0 || target.playerId === track.activePlayerId) return track;
+        if (!target || target.playerId === track.activePlayerId) return track;
         const now = Date.now();
         return {
           ...consumeActiveTime(track, now),
@@ -351,6 +372,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
           completedAt: new Date().toISOString(),
           timerStartedAt: null,
           activePlayerId: null,
+        };
+      }),
+    );
+  }, []);
+
+  const reopenTrack = useCallback((trackId: string) => {
+    setData((prev) =>
+      updateTrack(prev, trackId, (track) => {
+        if (!track.completedAt) return track;
+        const nextPlayer =
+          track.activePlayerId ??
+          track.players.find((player) => player.remainingMs > 0)?.playerId ??
+          track.players[0]?.playerId ??
+          null;
+        return {
+          ...track,
+          completedAt: null,
+          timerStartedAt: null,
+          activePlayerId: nextPlayer,
         };
       }),
     );
@@ -382,6 +422,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }),
     );
   }, []);
+
+  const updateResult = useCallback(
+    (trackId: string, resultId: string, changes: { timeMs?: number; playerId?: string }) => {
+      setData((prev) =>
+        updateTrack(prev, trackId, (track) => ({
+          ...track,
+          results: track.results.map((result) =>
+            result.id === resultId
+              ? {
+                  ...result,
+                  playerId: changes.playerId ?? result.playerId,
+                  timeMs:
+                    changes.timeMs !== undefined && changes.timeMs > 0 ? changes.timeMs : result.timeMs,
+                }
+              : result,
+          ),
+        })),
+      );
+    },
+    [],
+  );
 
   const deleteResult = useCallback((trackId: string, resultId: string) => {
     setData((prev) =>
@@ -430,6 +491,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     activeTrack,
     sessionPlayers,
     createSession,
+    updateSession,
     endSession,
     deleteSession,
     reopenSession,
@@ -446,7 +508,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     passTurn,
     switchPlayer,
     endTrack,
+    reopenTrack,
     recordTime,
+    updateResult,
     deleteResult,
     replaceData,
     resetAll,

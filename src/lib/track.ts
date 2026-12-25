@@ -1,4 +1,4 @@
-import type { Track, TrackPlayer } from '../types';
+import type { TimeResult, Track, TrackPlayer } from '../types';
 
 /** Default time budget each player gets per track. */
 export const DEFAULT_TURN_MS = 10 * 60 * 1000;
@@ -15,9 +15,18 @@ export function liveRemaining(track: Track, now: number): number {
   return Math.max(0, player.remainingMs - running);
 }
 
-/** The player who currently holds the record (the last one to beat the best time). */
+/** The fastest recorded run on the track, if any. */
+export function bestResult(track: Track): TimeResult | null {
+  let best: TimeResult | null = null;
+  for (const result of track.results) {
+    if (!best || result.timeMs < best.timeMs) best = result;
+  }
+  return best;
+}
+
+/** The player who currently holds the record (the fastest recorded time). */
 export function recordHolderId(track: Track): string | null {
-  return track.results.length > 0 ? track.results[track.results.length - 1].playerId : null;
+  return bestResult(track)?.playerId ?? null;
 }
 
 export function alivePlayers(track: Track): TrackPlayer[] {

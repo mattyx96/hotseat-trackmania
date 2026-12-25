@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Dialog, Input, useToast } from 'nebula-ds-react-library';
+import { Button, Dialog, Input, Text, useFlash, useToast } from 'nebula-ds-react-library';
 import { ClipboardDocumentIcon, CloudArrowUpIcon } from '@heroicons/react/24/solid';
 import { createCloudSession, updateCloudSession } from '../lib/cloud';
 import { useApp } from '../state/appContext';
@@ -7,12 +7,14 @@ import type { Session } from '../types';
 
 interface ShareSessionDialogProps {
   session: Session;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }
 
-export function ShareSessionDialog({ session }: ShareSessionDialogProps) {
+export function ShareSessionDialog({ session, open, onOpenChange }: ShareSessionDialogProps) {
   const { players, attachShareCode } = useApp();
+  const { flash } = useFlash();
   const toast = useToast();
-  const [open, setOpen] = useState(false);
   const [code, setCode] = useState<string | null>(session.shareCode);
   const [busy, setBusy] = useState(false);
 
@@ -20,7 +22,7 @@ export function ShareSessionDialog({ session }: ShareSessionDialogProps) {
 
   const handleOpenChange = (next: boolean) => {
     if (next) setCode(session.shareCode);
-    setOpen(next);
+    onOpenChange(next);
   };
 
   const share = async () => {
@@ -28,14 +30,17 @@ export function ShareSessionDialog({ session }: ShareSessionDialogProps) {
     try {
       if (code) {
         await updateCloudSession(code, session, players);
+        flash('success');
         toast.success({ title: 'Saved to cloud' });
       } else {
         const created = await createCloudSession(session, players);
         attachShareCode(session.id, created);
         setCode(created);
+        flash('success');
         toast.success({ title: 'Shared to cloud', description: `Code ${created}` });
       }
     } catch (error) {
+      flash('error');
       toast.error({
         title: 'Cloud save failed',
         description: error instanceof Error ? error.message : undefined,
@@ -48,19 +53,16 @@ export function ShareSessionDialog({ session }: ShareSessionDialogProps) {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(link);
+      flash('success');
       toast.success({ title: 'Link copied' });
     } catch {
+      flash('error');
       toast.error({ title: 'Could not copy the link' });
     }
   };
 
   return (
     <Dialog
-      text={session.shareCode ? 'Cloud' : 'Share'}
-      leftIcon={<CloudArrowUpIcon />}
-      variant={session.shareCode ? 'standard' : 'outlined'}
-      size="S"
-      rounded="R"
       title="Cloud save"
       description={
         code
@@ -69,33 +71,62 @@ export function ShareSessionDialog({ session }: ShareSessionDialogProps) {
       }
       open={open}
       onOpenChange={handleOpenChange}
+      footerActions={
+        <div className="nb-panel__bay-row">
+          <Button
+            variant="standard"
+            size="S"
+            rounded="Default"
+            text="Close"
+            onClick={() => onOpenChange(false)}
+          />
+          {code ? (
+            <Button
+              variant="standard"
+              size="S"
+              rounded="Default"
+              leftIcon={<ClipboardDocumentIcon aria-hidden="true" />}
+              text="Copy link"
+              onClick={copy}
+            />
+          ) : null}
+          {code ? (
+            <Button
+              variant="filled"
+              size="S"
+              rounded="R"
+              text="Save now"
+              disabled={busy}
+              onClick={share}
+            />
+          ) : (
+            <Button
+              variant="filled"
+              size="S"
+              rounded="R"
+              leftIcon={<CloudArrowUpIcon aria-hidden="true" />}
+              text="Create share link"
+              disabled={busy}
+              onClick={share}
+            />
+          )}
+        </div>
+      }
     >
       <div className="hs-fields">
         {code ? (
-          <>
-            <Input
-              label="Share link"
-              value={link}
-              readOnly
-              fullWidth
-              onFocus={(event) => event.currentTarget.select()}
-            />
-            <div className="hs-row hs-row--end">
-              <Button
-                variant="standard"
-                size="M"
-                rounded="R"
-                leftIcon={<ClipboardDocumentIcon />}
-                text="Copy link"
-                onClick={copy}
-              />
-              <Button variant="filled" size="M" rounded="R" text="Save now" disabled={busy} onClick={share} />
-            </div>
-          </>
+          <Input
+            label="Share link"
+            value={link}
+            readOnly
+            fullWidth
+            onFocus={(event) => event.currentTarget.select()}
+          />
         ) : (
-          <div className="hs-row hs-row--end">
-            <Button variant="filled" size="M" rounded="R" text="Create share link" disabled={busy} onClick={share} />
-          </div>
+          <Text component="p" variant="body3" className="hs-muted">
+            Sharing creates an 8-character code. Anyone with the code or link can load and overwrite
+            this session.
+          </Text>
         )}
       </div>
     </Dialog>

@@ -9,14 +9,33 @@ export function formatTime(ms: number): string {
   return `${minutes}:${pad(seconds)}.${pad(millis, 3)}`;
 }
 
-/** Splits a lap time into minute / second / millisecond parts for editing. */
-export function splitTime(ms: number): { minutes: number; seconds: number; millis: number } {
+/** Formats a lap time for the masked record input as `MM:SS.mmm` (e.g. `01:23.456`). */
+export function formatTimeInput(ms: number): string {
   const safe = Math.max(0, Math.round(ms));
-  return {
-    minutes: Math.floor(safe / 60_000),
-    seconds: Math.floor((safe % 60_000) / 1000),
-    millis: safe % 1000,
-  };
+  const minutes = Math.floor(safe / 60_000);
+  const seconds = Math.floor((safe % 60_000) / 1000);
+  const millis = safe % 1000;
+  return `${pad(minutes)}:${pad(seconds)}.${pad(millis, 3)}`;
+}
+
+/**
+ * Formats raw record-input digits into `MM:SS.mmm`, inserting the colon and
+ * dot automatically as the user types.
+ */
+export function maskTimeInput(raw: string): string {
+  const digits = raw.replace(/\D/g, '').slice(0, 7);
+  if (!digits) return '';
+  const minutes = digits.slice(0, 2);
+  const seconds = digits.slice(2, 4);
+  const millis = digits.slice(4, 7);
+  let out = minutes;
+  if (seconds) out += `:${seconds}`;
+  if (millis) out += `.${millis}`;
+  return out;
+}
+
+export function isCompleteTime(value: string): boolean {
+  return /^\d{1,2}:\d{2}\.\d{3}$/.test(value);
 }
 
 /** Formats a signed difference, e.g. `-1.356` / `+0.400`. */
@@ -27,21 +46,6 @@ export function formatDelta(ms: number): string {
   const seconds = Math.floor(absolute / 1000);
   const millis = absolute % 1000;
   return `${sign}${seconds}.${pad(millis, 3)}`;
-}
-
-/** Keeps the most recent `length` digits from raw input (segmented time fields). */
-export function segmentDigits(raw: string, length: number): string {
-  return raw.replace(/\D/g, '').slice(-length);
-}
-
-/**
- * Normalises a segment value on blur: clamps to `max`, pads to `length` digits,
- * and falls back to zeros when empty. Minutes are left unpadded (`allowBare`).
- */
-export function normalizeSegment(value: string, length: number, max: number, allowBare = false): string {
-  if (value === '') return allowBare ? '0' : '0'.repeat(length);
-  const clamped = Math.min(max, Math.max(0, Number(value) || 0));
-  return allowBare ? String(clamped) : String(clamped).padStart(length, '0');
 }
 
 /** Formats a countdown/clock as `MM:SS`, or `H:MM:SS` past an hour. */

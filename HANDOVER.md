@@ -25,8 +25,11 @@ API, development, deployment). This file is the quick handover; `docs/` is the d
   only runs after **Start**, and any hand-off (record, Next player, tap a player) leaves it stopped.
 - **Record time** logs the active player's run; only faster-than-record runs are stored. A new record
   passes the joypad to the next player.
-- **Next player** or tapping a player card hands over the joypad without a record.
+- **Next player** or tapping a player card hands over the joypad without a record (including out
+  players, who can then be given time with **+5s**).
 - Running out of time marks the player **out**; the joypad skips to the next player with time.
+- Ended tracks can be reopened from the track header; record history entries can be edited/deleted,
+  and sessions can be renamed with their default turn time changed.
 - The track ends when only the record holder has time left (or everyone is out): the **last player to
   hold the best time wins**.
 - Standings: on each track the winner takes `N` points, second `N-1`, … (`N` = players that session).
@@ -89,7 +92,7 @@ wrangler.jsonc            Pages + D1 binding (DB -> hotseat)
   input-outline contrast, panel `round="no"` + `outline="200"`, players section restyle, per-player
   turns with pass/eliminate, session reopen, full-width setup action.
 - Timer UX: the clock is **manual** (starts only on Start, stops on hand-off), the running/stopped
-  state is colour-coded, and record entry is segmented min/sec/ms pre-filled with the current record.
+  state is colour-coded, and record entry is auto-formatted `XX:XX.YYY` pre-filled with the current record.
 - Open work lives in [`IMPROVEMENTS.md`](./IMPROVEMENTS.md) (e.g. a proper logo).
 - Also discussed but **not built**: Cloudflare **Hono on Workers + D1 + auth** (Access/OAuth) as a
   heavier alternative to the current authless Pages Functions; recommended path was Pages Functions +

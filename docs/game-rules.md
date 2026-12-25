@@ -39,7 +39,7 @@ You can also hand over without a record:
 - Only runs **faster than the current record** are stored (the first time always counts). Slower or
   equal times are rejected.
 - Opening the **Record time** dialog **stops the clock** (the run is over) and pre-fills the current
-  record. Entry is segmented **min / sec / ms** with a live preview and a delta vs the record.
+  record. Entry is auto-formatted as `XX:XX.YYY` and pre-filled with the current record.
 - Each stored run is a **record** at the moment it was set, so a track's history is the sequence of
   record holders, and the **last** one is the current holder.
 

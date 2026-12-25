@@ -1,15 +1,28 @@
-import { useEffect, useState, type KeyboardEvent } from 'react';
-import { Button, IconButton, Input, Text } from 'nebula-ds-react-library';
-import { FlagIcon, PlusIcon, StopCircleIcon, TrashIcon, TrophyIcon } from '@heroicons/react/24/solid';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Grid, IconButton, Panel, PanelActionGroup, Text } from 'nebula-ds-react-library';
+import {
+  ArrowPathIcon,
+  CloudArrowUpIcon,
+  FlagIcon,
+  PencilSquareIcon,
+  PlusIcon,
+  StopCircleIcon,
+  TrashIcon,
+  TrophyIcon,
+} from '@heroicons/react/24/solid';
 import { useNow } from '../hooks/useNow';
+import { computeTrackOverview } from '../lib/scoring';
 import { formatClock, formatTime } from '../lib/time';
-import { activePlayer, liveRemaining, recordHolderId } from '../lib/track';
+import { activePlayer, bestResult, liveRemaining, recordHolderId } from '../lib/track';
 import { useApp } from '../state/appContext';
 import { Card } from './Card';
+import { EditRecordDialog } from './EditRecordDialog';
+import { EditSessionDialog } from './EditSessionDialog';
 import { RecordTimeDialog } from './RecordTimeDialog';
 import { ShareSessionDialog } from './ShareSessionDialog';
 import { Timer } from './Timer';
-import type { Player, Track } from '../types';
+import { TrackInput } from './TrackInput';
+import type { Player, TimeResult, Track } from '../types';
 
 function formatDate(date: string): string {
   return new Date(`${date}T00:00:00`).toLocaleDateString(undefined, {
@@ -51,30 +64,31 @@ interface TrackRowProps {
 }
 
 function TrackRow({ track, active, resolveName, onSelect }: TrackRowProps) {
-  const best = track.results.length > 0 ? track.results[track.results.length - 1] : null;
+  const best = bestResult(track);
 
   return (
-    <button
-      type="button"
-      className={active ? 'hs-trackrow hs-trackrow--active' : 'hs-trackrow'}
-      onClick={onSelect}
-    >
-      <span className="hs-trackrow__name">
-        <FlagIcon width={16} height={16} />
-        {track.name}
-      </span>
-      <span className="hs-trackrow__time hs-mono">
-        {best ? `${formatTime(best.timeMs)} · ${resolveName(best.playerId)}` : 'No record yet'}
-      </span>
-      <span className="hs-muted hs-caption">
-        {track.completedAt ? 'done' : track.timerStartedAt ? 'live' : 'paused'}
-      </span>
-    </button>
+    <Panel flat surface="subtle" interactive aria-pressed={active} onClick={onSelect}>
+      <div className="hs-trackrow__body">
+        <span className="hs-trackrow__name">
+          <FlagIcon width={16} height={16} aria-hidden="true" />
+          <Text component="span" variant="body2">
+            {track.name}
+          </Text>
+        </span>
+        <Text component="span" variant="caption" className="hs-mono">
+          {best ? `${formatTime(best.timeMs)} · ${resolveName(best.playerId)}` : 'No record yet'}
+        </Text>
+        <Text component="span" variant="caption" className="hs-muted">
+          {track.completedAt ? 'done' : track.timerStartedAt ? 'live' : 'paused'}
+        </Text>
+      </div>
+    </Panel>
   );
 }
 
 export function SessionView() {
   const {
+    data,
     activeSession,
     activeTrack,
     sessionPlayers,
@@ -88,10 +102,19 @@ export function SessionView() {
     passTurn,
     switchPlayer,
     endTrack,
+    reopenTrack,
     deleteResult,
     endSession,
   } = useApp();
   const [trackName, setTrackName] = useState('');
+  const [shareOpen, setShareOpen] = useState(false);
+  const [editSessionOpen, setEditSessionOpen] = useState(false);
+  const [editingResult, setEditingResult] = useState<TimeResult | null>(null);
+
+  const trackOverview = useMemo(
+    () => computeTrackOverview(data.sessions, data.players),
+    [data.sessions, data.players],
+  );
 
   const running = Boolean(activeTrack && !activeTrack.completedAt && activeTrack.timerStartedAt);
   const now = useNow(running);
@@ -108,16 +131,10 @@ export function SessionView() {
   const resolveName = (playerId: string) =>
     sessionPlayers.find((player) => player.id === playerId)?.name ?? 'Unknown';
 
-  const createTrack = () => {
+  const createTrack = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
     addTrack(trackName);
     setTrackName('');
-  };
-
-  const handleTrackKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Enter') {
-      event.preventDefault();
-      createTrack();
-    }
   };
 
   const completed = Boolean(activeTrack?.completedAt);
@@ -125,7 +142,8 @@ export function SessionView() {
   const active = activeTrack ? activePlayer(activeTrack) : undefined;
   const remaining = activeTrack ? liveRemaining(activeTrack, now) : 0;
   const results = activeTrack ? [...activeTrack.results] : [];
-  const recordResult = results.length > 0 ? results[results.length - 1] : null;
+  const recordResult = activeTrack ? bestResult(activeTrack) : null;
+  const sortedResults = [...results].sort((a, b) => a.timeMs - b.timeMs);
 
   // Who gets the joypad after the current player (for the "Next up" marker).
   const nextUpId = (() => {
@@ -141,279 +159,373 @@ export function SessionView() {
   })();
 
   return (
-    <div className="hs-stack">
-      <Card
-        title={activeSession.name}
-        subtitle={`${formatDate(activeSession.date)} · ${activeSession.playerIds.length} players · ${formatClock(
-          activeSession.turnDurationMs,
-        )} per turn`}
-        actions={
-          <div className="hs-row hs-row--end">
-            <ShareSessionDialog session={activeSession} />
-            <Button
-              variant="outlined"
-              size="S"
-              rounded="R"
-              leftIcon={<StopCircleIcon />}
-              text="End session"
-              onClick={endSession}
-            />
-          </div>
-        }
-      >
-        <div className="hs-chips">
-          {sessionPlayers.map((player: Player) => (
-            <span key={player.id} className="hs-chip">
-              {player.name}
-            </span>
-          ))}
-        </div>
-      </Card>
-
-      {activeTrack ? (
+    <>
+      <div className="hs-stack">
         <Card
-          title={activeTrack.name}
-          subtitle={
-            completed
-              ? 'Track complete'
-              : `Now playing: ${active ? resolveName(active.playerId) : '—'}`
-          }
-          actions={
-            completed ? (
-              <Button
-                variant="filled"
-                size="S"
-                rounded="R"
-                leftIcon={<PlusIcon />}
-                text="New track"
-                onClick={() => addTrack('')}
-              />
-            ) : (
-              <div className="hs-row hs-row--end">
-                <Button
-                  variant="outlined"
-                  size="S"
-                  rounded="R"
-                  leftIcon={<StopCircleIcon />}
-                  text="End track"
-                  onClick={() => endTrack(activeTrack.id)}
-                />
-              </div>
-            )
+          title={activeSession.name}
+          subtitle={`${formatDate(activeSession.date)} · ${activeSession.playerIds.length} players · ${formatClock(
+            activeSession.turnDurationMs,
+          )} per turn`}
+          headerActions={
+            <PanelActionGroup
+              items={[
+                {
+                  id: 'share',
+                  label: activeSession.shareCode ? 'Cloud' : 'Share',
+                  icon: <CloudArrowUpIcon aria-hidden="true" />,
+                  variant: activeSession.shareCode ? 'standard' : 'outlined',
+                  onClick: () => setShareOpen(true),
+                },
+                {
+                  id: 'edit-session',
+                  label: 'Edit session',
+                  icon: <PencilSquareIcon aria-hidden="true" />,
+                  variant: 'standard',
+                  onClick: () => setEditSessionOpen(true),
+                },
+                {
+                  id: 'end-session',
+                  label: 'End session',
+                  icon: <StopCircleIcon aria-hidden="true" />,
+                  variant: 'outlined',
+                  onClick: endSession,
+                },
+              ]}
+            />
           }
         >
-          {completed ? (
-            <div className="hs-winner">
-              <TrophyIcon width={28} height={28} className="hs-trophy" />
-              {holderId ? (
-                <div className="hs-titleblock">
-                  <Text component="p" variant="header4" className="hs-winner__name">
-                    {resolveName(holderId)} wins the track!
-                  </Text>
-                  <Text component="span" variant="body4" className="hs-muted">
-                    Best time {recordResult ? formatTime(recordResult.timeMs) : '—'} — the last player to beat the
-                    record.
-                  </Text>
-                </div>
-              ) : (
-                <Text component="p" variant="body3" className="hs-muted">
-                  Track ended without a record.
+          <div className="hs-chips">
+            {sessionPlayers.map((player: Player) => (
+              <span key={player.id} className="hs-chip">
+                <Text component="span" variant="caption">
+                  {player.name}
                 </Text>
-              )}
-            </div>
-          ) : (
-            <Timer
-              remainingMs={remaining}
-              running={running}
-              playerName={active ? resolveName(active.playerId) : '—'}
-              durationMs={activeTrack.durationMs}
-              onStart={() => startTimer(activeTrack.id)}
-              onStop={() => stopTimer(activeTrack.id)}
-              onAdjust={(deltaMs) => adjustTimer(activeTrack.id, deltaMs)}
-              onReset={() => resetTimer(activeTrack.id)}
-              onPass={() => passTurn(activeTrack.id)}
-              recordAction={
-                active ? (
-                  <RecordTimeDialog track={activeTrack} playerName={resolveName(active.playerId)} />
-                ) : undefined
-              }
-            />
-          )}
-
-          <div className="hs-divider" />
-
-          <div className="hs-subhead">
-            <Text component="h6" variant="header6">
-              Players
-            </Text>
-            <Text component="span" variant="body4" className="hs-muted">
-              Out of time = out. Tap a player to hand them the joypad. Last player holding the record wins.
-            </Text>
+              </span>
+            ))}
           </div>
-
-          <div className="hs-players">
-            {activeTrack.players.map((player, index) => {
-              const isActive = activeTrack.activePlayerId === player.playerId;
-              const isHolder = holderId === player.playerId;
-              const isNext = !completed && !isActive && player.playerId === nextUpId;
-              const out = player.remainingMs <= 0;
-              const playerRemaining = isActive && running ? remaining : player.remainingMs;
-              const ratio = activeTrack.durationMs > 0 ? playerRemaining / activeTrack.durationMs : 0;
-              const percent = Math.max(0, Math.min(100, ratio * 100));
-              const low = !out && playerRemaining <= Math.min(60_000, activeTrack.durationMs * 0.15);
-              const state = playerState({ completed, isHolder, out, isActive, running, isNext });
-              const className = `hs-player${isActive ? ' hs-player--active' : ''}${
-                out ? ' hs-player--out' : ''
-              }`;
-
-              return (
-                <button
-                  key={player.playerId}
-                  type="button"
-                  className={className}
-                  disabled={out || completed || isActive}
-                  onClick={() => switchPlayer(activeTrack.id, player.playerId)}
-                  title={
-                    !out && !completed && !isActive
-                      ? `Hand the joypad to ${resolveName(player.playerId)}`
-                      : undefined
-                  }
-                >
-                  <span className="hs-player__head">
-                    <span className="hs-player__order">{index + 1}</span>
-                    <span className="hs-player__name">{resolveName(player.playerId)}</span>
-                    {isHolder && <TrophyIcon width={16} height={16} className="hs-trophy" />}
-                  </span>
-
-                  <span className={out ? 'hs-player__time hs-player__time--out' : 'hs-player__time'}>
-                    {out ? 'OUT' : formatClock(playerRemaining)}
-                  </span>
-
-                  <span className="hs-player__bar">
-                    <span
-                      className={low ? 'hs-player__bar-fill hs-player__bar-fill--low' : 'hs-player__bar-fill'}
-                      style={{ width: `${percent}%` }}
-                    />
-                  </span>
-
-                  <span className={`hs-player__state hs-player__state--${state}`}>{PLAYER_STATES[state]}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="hs-divider" />
-
-          <div className="hs-subhead">
-            <Text component="h6" variant="header6">
-              Record history
-            </Text>
-            <Text component="span" variant="body4" className="hs-muted">
-              Every time someone beat the best — newest record first is the current holder.
-            </Text>
-          </div>
-
-          {results.length === 0 ? (
-            <Text component="p" variant="body3" className="hs-empty">
-              No records yet. The first time set takes the record and passes the joypad on.
-            </Text>
-          ) : (
-            <ol className="hs-results">
-              {[...results].reverse().map((result, reverseIndex) => {
-                const position = results.length - reverseIndex;
-                const isRecord = position === 1;
-                return (
-                  <li key={result.id} className={isRecord ? 'hs-result hs-result--record' : 'hs-result'}>
-                    <span className={`hs-rank hs-rank--${Math.min(position, 4)}`}>{position}</span>
-                    <span className="hs-result__player">{resolveName(result.playerId)}</span>
-                    <span className="hs-result__time hs-mono">{formatTime(result.timeMs)}</span>
-                    <span className="hs-result__tag">{isRecord ? 'record' : 'former'}</span>
-                    <IconButton
-                      icon={<TrashIcon />}
-                      size="S"
-                      variant="text"
-                      rounded="R"
-                      aria-label="Delete this record"
-                      onClick={() => deleteResult(activeTrack.id, result.id)}
-                    />
-                  </li>
-                );
-              })}
-            </ol>
-          )}
         </Card>
-      ) : (
-        <Card title="Start the first track" subtitle="The first player's countdown starts as soon as you add it.">
-          <div className="hs-row">
-            <Input
+
+        {activeTrack ? (
+          <Card
+            title={activeTrack.name}
+            subtitle={completed ? 'Track complete' : undefined}
+            headerActions={
+              <PanelActionGroup
+                items={
+                  completed
+                    ? [
+                        {
+                          id: 'reopen-track',
+                          label: 'Reopen track',
+                          icon: <ArrowPathIcon aria-hidden="true" />,
+                          variant: 'standard',
+                          onClick: () => reopenTrack(activeTrack.id),
+                        },
+                        {
+                          id: 'new-track',
+                          label: 'New track',
+                          icon: <PlusIcon aria-hidden="true" />,
+                          variant: 'filled',
+                          onClick: () => addTrack(''),
+                        },
+                      ]
+                    : [
+                        {
+                          id: 'end-track',
+                          label: 'End track',
+                          icon: <StopCircleIcon aria-hidden="true" />,
+                          variant: 'outlined',
+                          onClick: () => endTrack(activeTrack.id),
+                        },
+                      ]
+                }
+              />
+            }
+          >
+            {completed ? (
+              <Panel flat surface="subtle">
+                <div className="hs-winner">
+                  <TrophyIcon width={28} height={28} className="hs-trophy" aria-hidden="true" />
+                  {holderId ? (
+                    <div className="hs-titleblock">
+                      <Text component="p" variant="header4" className="hs-winner__name">
+                        {resolveName(holderId)} wins the track!
+                      </Text>
+                      <Text component="span" variant="body4" className="hs-muted">
+                        Best time {recordResult ? formatTime(recordResult.timeMs) : '—'} — the last player to beat
+                        the record.
+                      </Text>
+                    </div>
+                  ) : (
+                    <Text component="p" variant="body3" className="hs-muted">
+                      Track ended without a record.
+                    </Text>
+                  )}
+                </div>
+              </Panel>
+            ) : (
+              <Timer
+                remainingMs={remaining}
+                running={running}
+                playerName={active ? resolveName(active.playerId) : '—'}
+                durationMs={activeTrack.durationMs}
+                onStart={() => startTimer(activeTrack.id)}
+                onStop={() => stopTimer(activeTrack.id)}
+                onAdjust={(deltaMs) => adjustTimer(activeTrack.id, deltaMs)}
+                onReset={() => resetTimer(activeTrack.id)}
+                onPass={() => passTurn(activeTrack.id)}
+                recordAction={
+                  active ? (
+                    <RecordTimeDialog track={activeTrack} playerName={resolveName(active.playerId)} />
+                  ) : undefined
+                }
+              />
+            )}
+
+            <Panel surface="subtle" title="Players">
+              <Text component="p" variant="body4" className="hs-muted">
+                Out of time = out. Tap any player to hand them the joypad — even an out player, then add
+                time to bring them back. Last player holding the record wins.
+              </Text>
+
+              <Grid columns="auto-fill" minColumn="S" gap={4}>
+                {activeTrack.players.map((player, index) => {
+                  const isActive = activeTrack.activePlayerId === player.playerId;
+                  const isHolder = holderId === player.playerId;
+                  const isNext = !completed && !isActive && player.playerId === nextUpId;
+                  const exhausted = player.remainingMs <= 0;
+                  const out = exhausted && !isActive;
+                  const selectable = !completed && !isActive;
+                  const playerRemaining = isActive && running ? remaining : player.remainingMs;
+                  const ratio = activeTrack.durationMs > 0 ? playerRemaining / activeTrack.durationMs : 0;
+                  const percent = Math.max(0, Math.min(100, ratio * 100));
+                  const low = !out && playerRemaining > 0 && playerRemaining <= Math.min(60_000, activeTrack.durationMs * 0.15);
+                  const state = playerState({ completed, isHolder, out, isActive, running, isNext });
+
+                  return (
+                    <Panel
+                      key={player.playerId}
+                      flat
+                      interactive={selectable}
+                      surface={isActive ? 'default' : 'subtle'}
+                      onClick={
+                        selectable ? () => switchPlayer(activeTrack.id, player.playerId) : undefined
+                      }
+                      aria-label={
+                        selectable ? `Select ${resolveName(player.playerId)} for the joypad` : undefined
+                      }
+                      className={`hs-player${isActive ? ' hs-player--active' : ''}${
+                        out ? ' hs-player--out' : ''
+                      }`}
+                    >
+                      <div className="hs-player__body">
+                        <span className="hs-player__head">
+                          <Text component="span" variant="caption" className="hs-player__order">
+                            {index + 1}
+                          </Text>
+                          <Text component="span" variant="header6" className="hs-player__name">
+                            {resolveName(player.playerId)}
+                          </Text>
+                          {isHolder && (
+                            <TrophyIcon width={16} height={16} className="hs-trophy" aria-hidden="true" />
+                          )}
+                        </span>
+
+                        <Text
+                          component="span"
+                          variant="header4"
+                          className={out ? 'hs-player__time hs-player__time--out' : 'hs-player__time'}
+                        >
+                          {out ? 'OUT' : formatClock(playerRemaining)}
+                        </Text>
+
+                        <span className="hs-player__bar">
+                          <span
+                            className={
+                              low ? 'hs-player__bar-fill hs-player__bar-fill--low' : 'hs-player__bar-fill'
+                            }
+                            style={{ width: `${percent}%` }}
+                          />
+                        </span>
+
+                        <Text
+                          component="span"
+                          variant="caption"
+                          className={`hs-player__state hs-player__state--${state}`}
+                        >
+                          {PLAYER_STATES[state]}
+                        </Text>
+                      </div>
+                    </Panel>
+                  );
+                })}
+              </Grid>
+            </Panel>
+
+            <Panel surface="subtle" title="Record history">
+              <Text component="p" variant="body4" className="hs-muted">
+                Every time someone beat the best — the lowest time is the current record. Edit any record
+                to fix the player or time.
+              </Text>
+
+              {sortedResults.length === 0 ? (
+                <Text component="p" variant="body3" className="hs-empty">
+                  No records yet. The first time set takes the record and passes the joypad on.
+                </Text>
+              ) : (
+                <ol className="hs-results">
+                  {sortedResults.map((result, index) => {
+                    const position = index + 1;
+                    const isRecord = index === 0;
+                    return (
+                      <li key={result.id} className={isRecord ? 'hs-result hs-result--record' : 'hs-result'}>
+                        <Text
+                          component="span"
+                          variant="caption"
+                          className={`hs-rank hs-rank--${Math.min(position, 4)}`}
+                        >
+                          {position}
+                        </Text>
+                        <div className="hs-result__main">
+                          <Text component="span" variant="body2">
+                            {resolveName(result.playerId)}
+                          </Text>
+                          <Text component="span" variant="caption" className="hs-result__tag">
+                            {isRecord ? 'Current record' : 'Former record'}
+                          </Text>
+                        </div>
+                        <Text component="span" variant="body2" className="hs-mono hs-result__time">
+                          {formatTime(result.timeMs)}
+                        </Text>
+                        <div className="hs-result__actions">
+                          <IconButton
+                            icon={<PencilSquareIcon aria-hidden="true" />}
+                            size="S"
+                            variant="text"
+                            rounded="Default"
+                            aria-label="Edit this record"
+                            onClick={() => setEditingResult(result)}
+                          />
+                          <IconButton
+                            icon={<TrashIcon aria-hidden="true" />}
+                            size="S"
+                            variant="text"
+                            rounded="R"
+                            aria-label="Delete this record"
+                            onClick={() => deleteResult(activeTrack.id, result.id)}
+                          />
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+            </Panel>
+          </Card>
+        ) : (
+          <Card
+            title="Start the first track"
+            subtitle="Press Start when the first player is ready."
+            as="form"
+            onSubmit={createTrack}
+            footerActions={
+              <PanelActionGroup
+                items={[
+                  {
+                    id: 'start-track',
+                    type: 'submit',
+                    label: 'Start track',
+                    icon: <PlusIcon aria-hidden="true" />,
+                    variant: 'filled',
+                  },
+                ]}
+              />
+            }
+          >
+            <TrackInput
               label="Track name"
               placeholder="A07 — Dirt"
               value={trackName}
-              onChange={(event) => setTrackName(event.target.value)}
-              onKeyDown={handleTrackKeyDown}
-              fullWidth
-              className="hs-grow"
+              onChange={setTrackName}
+              tracks={trackOverview}
             />
-            <Button
-              variant="filled"
-              size="M"
-              rounded="R"
-              leftIcon={<PlusIcon />}
-              text="Start track"
-              onClick={createTrack}
-            />
-          </div>
-        </Card>
-      )}
+          </Card>
+        )}
 
-      <Card
-        title={completed ? 'On to the next track?' : 'Tracks in this session'}
-        subtitle={
-          completed
-            ? 'Name the next one (or hit New track above) — everyone gets a fresh countdown.'
-            : undefined
-        }
-      >
-        <div className="hs-fields">
-          <div className="hs-row">
-            <Input
+        <Card
+          title={completed ? 'On to the next track?' : 'Tracks in this session'}
+          subtitle={
+            completed
+              ? 'Name the next one (or hit New track above) — everyone gets a fresh countdown.'
+              : 'Add a track or switch back to one you already raced.'
+          }
+          as="form"
+          onSubmit={createTrack}
+          footerActions={
+            <PanelActionGroup
+              items={[
+                {
+                  id: 'add-track',
+                  type: 'submit',
+                  label: 'Add track',
+                  icon: <PlusIcon aria-hidden="true" />,
+                  variant: 'standard',
+                },
+              ]}
+            />
+          }
+        >
+          <div className="hs-fields">
+            <TrackInput
               label="Next track"
               placeholder="Track name"
               value={trackName}
-              onChange={(event) => setTrackName(event.target.value)}
-              onKeyDown={handleTrackKeyDown}
-              fullWidth
-              className="hs-grow"
+              onChange={setTrackName}
+              tracks={trackOverview}
             />
-            <Button
-              variant="standard"
-              size="M"
-              rounded="R"
-              leftIcon={<PlusIcon />}
-              text="Add track"
-              onClick={createTrack}
-            />
-          </div>
 
-          {activeSession.tracks.length === 0 ? (
-            <Text component="p" variant="body3" className="hs-empty">
-              No tracks yet in this session.
-            </Text>
-          ) : (
-            <div className="hs-tracklist">
-              {activeSession.tracks.map((track) => (
-                <TrackRow
-                  key={track.id}
-                  track={track}
-                  active={track.id === activeTrack?.id}
-                  resolveName={resolveName}
-                  onSelect={() => selectTrack(track.id)}
-                />
-              ))}
-            </div>
-          )}
-        </div>
-      </Card>
-    </div>
+            {activeSession.tracks.length === 0 ? (
+              <Text component="p" variant="body3" className="hs-empty">
+                No tracks yet in this session.
+              </Text>
+            ) : (
+              <div className="hs-tracklist">
+                {activeSession.tracks.map((track) => (
+                  <TrackRow
+                    key={track.id}
+                    track={track}
+                    active={track.id === activeTrack?.id}
+                    resolveName={resolveName}
+                    onSelect={() => selectTrack(track.id)}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        </Card>
+      </div>
+
+      <ShareSessionDialog session={activeSession} open={shareOpen} onOpenChange={setShareOpen} />
+      {editSessionOpen ? (
+        <EditSessionDialog
+          session={activeSession}
+          open
+          onOpenChange={(open) => {
+            if (!open) setEditSessionOpen(false);
+          }}
+        />
+      ) : null}
+      {activeTrack && editingResult ? (
+        <EditRecordDialog
+          trackId={activeTrack.id}
+          result={editingResult}
+          players={sessionPlayers}
+          open
+          onOpenChange={(open) => {
+            if (!open) setEditingResult(null);
+          }}
+        />
+      ) : null}
+    </>
   );
 }

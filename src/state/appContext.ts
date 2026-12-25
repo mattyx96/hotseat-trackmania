@@ -8,6 +8,8 @@ export interface AppContextValue {
   activeTrack: Track | null;
   sessionPlayers: Player[];
   createSession: (name: string, playerNames: string[], turnDurationMs: number) => void;
+  /** Rename a session and/or change its default turn time for new tracks. */
+  updateSession: (sessionId: string, changes: { name?: string; turnDurationMs?: number }) => void;
   endSession: () => void;
   deleteSession: (sessionId: string) => void;
   /** Make an ended session live again (ending any other active session). */
@@ -32,8 +34,16 @@ export interface AppContextValue {
   switchPlayer: (trackId: string, playerId: string) => void;
   /** Finish a track early; the current record holder wins. */
   endTrack: (trackId: string) => void;
+  /** Put an ended track back into play so players, times and records can be changed. */
+  reopenTrack: (trackId: string) => void;
   /** Record a run for the active player; only faster-than-record runs are stored, then the turn passes. */
   recordTime: (trackId: string, timeMs: number) => void;
+  /** Edit an existing record's time and/or player. */
+  updateResult: (
+    trackId: string,
+    resultId: string,
+    changes: { timeMs?: number; playerId?: string },
+  ) => void;
   deleteResult: (trackId: string, resultId: string) => void;
   replaceData: (data: AppData) => void;
   resetAll: () => void;

@@ -27,12 +27,13 @@ export function StandingsView() {
     <Card
       title="General standings"
       subtitle="On every track the winner takes N points, second N-1, and so on."
-      actions={
+      headerActions={
         <div className="hs-filter">
           <Select
             label="Scope"
+            variant="standard"
             placeholder="All sessions"
-            indicator={<ChevronDownIcon width={16} height={16} />}
+            indicator={<ChevronDownIcon width={16} height={16} aria-hidden="true" />}
             items={items}
             value={scope}
             onValueChange={(value) => setScope(value.length > 0 ? [value[0]] : ['all'])}
@@ -49,29 +50,80 @@ export function StandingsView() {
           <table className="hs-table">
             <thead>
               <tr>
-                <th className="hs-table__rank">#</th>
-                <th>Player</th>
-                <th className="hs-table__num">Points</th>
-                <th className="hs-table__num">Wins</th>
-                <th className="hs-table__num">Times</th>
-                <th className="hs-table__num">Best</th>
+                <th className="hs-table__rank">
+                  <Text component="span" variant="caption" className="hs-muted">
+                    #
+                  </Text>
+                </th>
+                <th>
+                  <Text component="span" variant="caption" className="hs-muted">
+                    Player
+                  </Text>
+                </th>
+                <th className="hs-table__num">
+                  <Text component="span" variant="caption" className="hs-muted">
+                    Points
+                  </Text>
+                </th>
+                <th className="hs-table__num">
+                  <Text component="span" variant="caption" className="hs-muted">
+                    Wins
+                  </Text>
+                </th>
+                <th className="hs-table__num">
+                  <Text component="span" variant="caption" className="hs-muted">
+                    Times
+                  </Text>
+                </th>
+                <th className="hs-table__num">
+                  <Text component="span" variant="caption" className="hs-muted">
+                    Best
+                  </Text>
+                </th>
               </tr>
             </thead>
             <tbody>
-              {rows.map((row, index) => (
-                <tr key={row.playerId}>
-                  <td>
-                    <span className={`hs-rank hs-rank--${Math.min(index + 1, 4)}`}>{index + 1}</span>
-                  </td>
-                  <td className="hs-table__player">{row.playerName}</td>
-                  <td className="hs-table__num hs-mono hs-points">{row.points}</td>
-                  <td className="hs-table__num hs-mono">{row.wins}</td>
-                  <td className="hs-table__num hs-mono">{row.records}</td>
-                  <td className="hs-table__num hs-mono">
-                    {row.bestTimeMs !== null ? formatTime(row.bestTimeMs) : '—'}
-                  </td>
-                </tr>
-              ))}
+              {rows.map((row, index) => {
+                const position = index + 1;
+                return (
+                  <tr key={row.playerId}>
+                    <td>
+                      <Text
+                        component="span"
+                        variant="caption"
+                        className={`hs-rank hs-rank--${Math.min(position, 4)}`}
+                      >
+                        {position}
+                      </Text>
+                    </td>
+                    <td>
+                      <Text component="span" variant="body2">
+                        {row.playerName}
+                      </Text>
+                    </td>
+                    <td className="hs-table__num">
+                      <Text component="span" variant="header6" className="hs-mono hs-points">
+                        {row.points}
+                      </Text>
+                    </td>
+                    <td className="hs-table__num">
+                      <Text component="span" variant="body3" className="hs-mono">
+                        {row.wins}
+                      </Text>
+                    </td>
+                    <td className="hs-table__num">
+                      <Text component="span" variant="body3" className="hs-mono">
+                        {row.records}
+                      </Text>
+                    </td>
+                    <td className="hs-table__num">
+                      <Text component="span" variant="body3" className="hs-mono">
+                        {row.bestTimeMs !== null ? formatTime(row.bestTimeMs) : '—'}
+                      </Text>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
